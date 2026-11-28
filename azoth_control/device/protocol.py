@@ -409,6 +409,15 @@ def lighting_off() -> bytes:
 
 
 # ---------------------------------------------------------------------------
+# Key Remapping commands (Phase 3 — implemented)
+# ---------------------------------------------------------------------------
+
+def remap_key(key: int, code: int, param: int = 0x00) -> bytes:
+    """Remap a key position (PC/AT code) to a target action (follow with save())."""
+    return report((0x51, 0x20, key & 0xFF, 0x00, code & 0xFF, param & 0xFF))
+
+
+# ---------------------------------------------------------------------------
 # Future Control Center hooks (see ROADMAP.md)
 # ---------------------------------------------------------------------------
 

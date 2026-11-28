@@ -39,9 +39,9 @@ azoth_control/
 - [ ] Optional Phase 2b: Aura Sync direct per-key studio (`0xC0 0x81`, 15 LEDs per packet) for custom per-key layouts
 
 ## Phase 3 — Key Remapping (`features/keymap_service.py` + `ui/keys_page.py`)
-- Add `protocol.remap_key(key, code, param)` using opcode `0x51 0x20`
-- Add ROG Azoth 75% key matrix layout map (`device/keymap.py`)
-- Interactive visual keyboard map in `ui/keys_page.py` to rebind keys to standard keys, media keys, mouse actions, or reset defaults (`0xFF 0x00`)
+- [x] `protocol.remap_key(key, code, param)` using opcode `0x51 0x20`
+- [x] ROG Azoth 75% key matrix layout map (`device/keymap.py`)
+- [x] Interactive visual keyboard map in `ui/keys_page.py` to rebind keys to standard keys, media keys, mouse actions, Copilot, or reset defaults (`0xFF 0x00`)
 
 ## Phase 4 — Control Knob (`features/knob_service.py` + `ui/knob_page.py`)
 - Add `protocol.knob_function(func, enabled)` (`0x71 0x00`) and `protocol.knob_custom(slot, code, param)` (`0x71 0x01`)
