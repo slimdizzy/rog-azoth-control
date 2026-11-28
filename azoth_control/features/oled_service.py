@@ -25,7 +25,7 @@ from azoth_control.features.oled_image import OledAnimation, load_animation
 from azoth_control.features.spectrum import AudioMonitorCapture, BAND_COUNT
 
 CLOCK_SERVICE_NAME = "azoth-clock.service"
-RAM_CLOCK_KEEPALIVE_S = 40.0
+RAM_CLOCK_KEEPALIVE_S = 15.0
 
 
 def build_clock_packets(
@@ -37,19 +37,15 @@ def build_clock_packets(
 ) -> list[bytes]:
     """Build HID packets for the active clock style (firmware 0x63 or RAM 0x67).
 
-    Prepending 0x63 (clock_time) + 0x68 (oled_brightness, RAM-only) resets the
-    keyboard's ~60s idle dim/blank timer cleanly before 0x67 draws the frame.
+    When entering RAM clock mode from another mode (e.g. a 0x61 preset),
+    sending 0x63 first transitions the firmware cleanly before 0x67 draws.
     """
     if state.clock_style == protocol.CLOCK_STYLE_FIRMWARE:
         return [protocol.clock_time(when, use_24h=use_24h)]
     frame = render_clock_frame(state.clock_style, when, use_24h=use_24h)
     packets = protocol.oled_ram_image(frame, chunk=chunk)
     if enter_mode:
-        return [
-            protocol.clock_time(when, use_24h=use_24h),
-            protocol.oled_brightness(state.oled_brightness),
-            *packets,
-        ]
+        packets.insert(0, protocol.clock_time(when, use_24h=use_24h))
     return packets
 
 
@@ -547,25 +543,19 @@ class OledController:
             keepalive_due = is_ram_style and (time.monotonic() - last_sent_mono >= RAM_CLOCK_KEEPALIVE_S)
             if key != last_key or keepalive_due:
                 if key == last_key and cached_packets:
-                    base_packets = cached_packets
+                    packets = cached_packets
                 else:
-                    base_packets = build_clock_packets(
+                    enter_mode = last_key is None
+                    packets = build_clock_packets(
                         self.state,
                         now,
                         use_24h,
                         chunk=node.oled_chunk_size,
-                        enter_mode=False,
+                        enter_mode=enter_mode,
                     )
-                    cached_packets = base_packets
-                packets = (
-                    [
-                        protocol.clock_time(now, use_24h=use_24h),
-                        protocol.oled_brightness(self.state.oled_brightness),
-                        *base_packets,
-                    ]
-                    if is_ram_style
-                    else base_packets
-                )
+                    cached_packets = (
+                        packets[1:] if (enter_mode and is_ram_style) else packets
+                    )
                 with device_lock():
                     try:
                         with HidrawLink(node.path, node.report_id, timeout_ms=500) as link:

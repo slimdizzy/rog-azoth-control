@@ -191,26 +191,19 @@ class ClockDaemon:
             return
 
         if key == self._last_sent_key and self._cached_packets and not self._force_refresh:
-            base_packets = self._cached_packets
+            packets = self._cached_packets
         else:
-            base_packets = build_clock_packets(
+            enter_mode = self._force_refresh
+            packets = build_clock_packets(
                 self._state,
                 now,
                 use_24h,
                 chunk=node.oled_chunk_size,
-                enter_mode=False,
+                enter_mode=enter_mode,
             )
-            self._cached_packets = base_packets
-
-        packets = (
-            [
-                protocol.clock_time(now, use_24h=use_24h),
-                protocol.oled_brightness(self._state.oled_brightness),
-                *base_packets,
-            ]
-            if is_ram_style
-            else base_packets
-        )
+            self._cached_packets = (
+                packets[1:] if (enter_mode and is_ram_style) else packets
+            )
 
         with device_lock():
             try:
