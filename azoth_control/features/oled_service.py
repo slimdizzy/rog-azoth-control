@@ -25,7 +25,7 @@ from azoth_control.features.oled_image import OledAnimation, load_animation
 from azoth_control.features.spectrum import AudioMonitorCapture, BAND_COUNT
 
 CLOCK_SERVICE_NAME = "azoth-clock.service"
-RAM_CLOCK_KEEPALIVE_S = 8.0
+RAM_CLOCK_KEEPALIVE_S = 2.5
 
 
 def build_clock_packets(
@@ -574,7 +574,14 @@ class OledController:
                     except OSError:
                         last_key = None
                         cached_packets = []
-            stop.wait(2.0)
+            if is_ram_style and last_sent_mono > 0.0:
+                wait_s = max(
+                    0.25,
+                    min(2.0, RAM_CLOCK_KEEPALIVE_S - (time.monotonic() - last_sent_mono) + 0.05),
+                )
+            else:
+                wait_s = 2.0
+            stop.wait(wait_s)
 
     def _music_loop(self, stop: threading.Event) -> None:
         # One capture per worker: a lingering old worker can't kill the new one's audio.
