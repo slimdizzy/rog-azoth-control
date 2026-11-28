@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import signal
+import sys
 import time
 
 from gi.repository import Gio, GLib
@@ -22,12 +23,10 @@ from azoth_control.device.hidraw import (
     discover_azoth,
 )
 from azoth_control.features.oled_service import (
+    RAM_CLOCK_KEEPALIVE_S,
     SystemClockFormat,
     build_clock_packets,
 )
-
-
-_RAM_KEEPALIVE_S = 15.0
 
 
 class ClockDaemon:
@@ -144,6 +143,18 @@ class ClockDaemon:
         now = datetime.datetime.now()
         ms_to_minute = (60 - now.second) * 1000 - (now.microsecond // 1000) + 150
         delay_ms = max(250, min(5000, ms_to_minute))
+        if self._state.oled_on and self._state.oled_mode == "clock":
+            if self._force_refresh and self._was_connected:
+                delay_ms = min(delay_ms, 1000)
+            elif (
+                self._state.clock_style != protocol.CLOCK_STYLE_FIRMWARE
+                and self._last_sent_mono > 0.0
+            ):
+                rem_ms = (
+                    int((RAM_CLOCK_KEEPALIVE_S - (time.monotonic() - self._last_sent_mono)) * 1000)
+                    + 50
+                )
+                delay_ms = min(delay_ms, max(250, rem_ms))
         self._timer_id = GLib.timeout_add(delay_ms, self._on_timer)
 
     def _on_timer(self) -> bool:
@@ -174,7 +185,7 @@ class ClockDaemon:
         key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
         is_ram_style = style != protocol.CLOCK_STYLE_FIRMWARE
         keepalive_due = is_ram_style and (
-            time.monotonic() - self._last_sent_mono >= _RAM_KEEPALIVE_S
+            time.monotonic() - self._last_sent_mono >= RAM_CLOCK_KEEPALIVE_S
         )
         if key == self._last_sent_key and not self._force_refresh and not keepalive_due:
             return
@@ -207,8 +218,16 @@ class ClockDaemon:
                         self._last_sent_key = key
                         self._last_sent_mono = time.monotonic()
                         self._force_refresh = False
+                    else:
+                        self._force_refresh = True
+                        print(
+                            "azoth-clock: HID clock write rejected or timed out; retrying",
+                            file=sys.stderr,
+                            flush=True,
+                        )
             except OSError:
                 self._was_connected = False
+                self._force_refresh = True
 
     def _on_unix_signal(self) -> bool:
         self.stop()

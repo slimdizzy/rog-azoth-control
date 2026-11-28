@@ -25,6 +25,7 @@ from azoth_control.features.oled_image import OledAnimation, load_animation
 from azoth_control.features.spectrum import AudioMonitorCapture, BAND_COUNT
 
 CLOCK_SERVICE_NAME = "azoth-clock.service"
+RAM_CLOCK_KEEPALIVE_S = 8.0
 
 
 def build_clock_packets(
@@ -539,7 +540,7 @@ class OledController:
             style = self.state.clock_style
             key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
             is_ram_style = style != protocol.CLOCK_STYLE_FIRMWARE
-            keepalive_due = is_ram_style and (time.monotonic() - last_sent_mono >= 15.0)
+            keepalive_due = is_ram_style and (time.monotonic() - last_sent_mono >= RAM_CLOCK_KEEPALIVE_S)
             if key != last_key or keepalive_due:
                 if key == last_key and cached_packets:
                     packets = cached_packets
@@ -567,6 +568,9 @@ class OledController:
                             if sent_ok:
                                 last_key = key
                                 last_sent_mono = time.monotonic()
+                            else:
+                                last_key = None
+                                cached_packets = []
                     except OSError:
                         last_key = None
                         cached_packets = []
