@@ -1,6 +1,12 @@
-# ROG Azoth Control
+<p align="center">
+  <img src="data/io.github.azoth_control.svg" alt="ROG Azoth Control" width="128" height="128" />
+</p>
 
-Native GTK4 / Libadwaita control center (`v1.0.0`) for the **ASUS ROG Azoth** mechanical keyboard on Linux, built in Python with no heavy runtimes.
+<h1 align="center">ROG Azoth Control</h1>
+
+<p align="center">
+  Native GTK4 / Libadwaita control center (<code>v1.0.0</code>) for the <strong>ASUS ROG Azoth</strong> mechanical keyboard on Linux, built in Python with no heavy runtimes.
+</p>
 
 **Supported connections:**
 - USB-C wired (`0b05:1a83`)
