@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import os
 import threading
 import time
 from pathlib import Path
@@ -11,11 +12,57 @@ from pathlib import Path
 import cairo
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from azoth_control import APP_ID
 from azoth_control.device.hidraw import DeviceStatus
 from azoth_control.device import protocol
+from azoth_control.features.clock_renderer import render_clock_frame
 from azoth_control.features.oled_image import decode_frame_rgba
 from azoth_control.features.oled_service import OledController
 from azoth_control.features.spectrum import BAND_COUNT
+
+
+def _autostart_path() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "autostart" / f"{APP_ID}.desktop"
+
+
+def _is_autostart_enabled() -> bool:
+    return _autostart_path().is_file()
+
+
+def _set_autostart_enabled(enabled: bool) -> None:
+    target = _autostart_path()
+    if not enabled:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
+
+    exec_bin = Path.home() / ".local" / "bin" / "azoth-control"
+    desktop_src = Path.home() / ".local" / "share" / "applications" / f"{APP_ID}.desktop"
+    if not desktop_src.is_file():
+        desktop_src = Path(__file__).resolve().parents[2] / "data" / f"{APP_ID}.desktop"
+
+    lines: list[str] = []
+    if desktop_src.is_file():
+        for line in desktop_src.read_text(encoding="utf-8").splitlines():
+            if line.startswith("Exec="):
+                lines.append(f"Exec={exec_bin} --minimized")
+            else:
+                lines.append(line)
+    else:
+        lines = [
+            "[Desktop Entry]",
+            "Type=Application",
+            "Name=ROG Azoth Control",
+            f"Exec={exec_bin} --minimized",
+            f"Icon={APP_ID}",
+            "Terminal=false",
+        ]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 class OledPreviewWidget(Gtk.DrawingArea):
@@ -28,6 +75,8 @@ class OledPreviewWidget(Gtk.DrawingArea):
         self._last_frame_switch = time.monotonic()
         self._cached_surface: cairo.ImageSurface | None = None
         self._cached_frame_bytes: bytes | None = None
+        self._cached_clock_key: tuple | None = None
+        self._cached_clock_frame: bytes | None = None
 
         self.set_content_width(416)
         self.set_content_height(128)
@@ -188,17 +237,34 @@ class OledPreviewWidget(Gtk.DrawingArea):
     ) -> None:
         now = datetime.datetime.now()
         use_24h = self._controller.effective_use_24h()
+        style = self._controller.state.clock_style
+
+        if style != protocol.CLOCK_STYLE_FIRMWARE:
+            cache_key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
+            if cache_key != self._cached_clock_key or self._cached_clock_frame is None:
+                self._cached_clock_frame = render_clock_frame(style, now, use_24h=use_24h)
+                self._cached_clock_key = cache_key
+            surf = self._surface_for_frame(self._cached_clock_frame)
+            cr.save()
+            cr.translate(x0, y0)
+            cr.scale(w / protocol.OLED_WIDTH, h / protocol.OLED_HEIGHT)
+            cr.set_source_surface(surf, 0, 0)
+            cr.get_source().set_filter(cairo.FILTER_NEAREST)
+            cr.paint_with_alpha(brightness)
+            cr.restore()
+            return
+
         if use_24h:
             time_str = now.strftime("%H:%M")
-            size = 34
+            size = 28
         else:
             time_str = now.strftime("%-I:%M %p")
-            size = 28
+            size = 24
         self._draw_centered_text(
-            cr, x0, y0, w, h, time_str, 0.95 * brightness, size, -8
+            cr, x0, y0, w, h, time_str, 0.95 * brightness, size, -12
         )
         self._draw_centered_text(
-            cr, x0, y0, w, h, now.strftime("%Y-%m-%d  %a").upper(), 0.65 * brightness, 12, 22
+            cr, x0, y0, w, h, "Rendered by keyboard firmware", 0.55 * brightness, 11, 18
         )
 
     def _draw_music_preview(
@@ -392,6 +458,16 @@ class OledPage(Gtk.ScrolledWindow):
         self._clock_row.add_suffix(clock_controls)
         live_group.add(self._clock_row)
 
+        self._clock_style_row = Adw.ComboRow(
+            title="Clock Style",
+            subtitle="Custom styles render in RAM with zero flash wear",
+        )
+        self._clock_style_row.set_model(
+            Gtk.StringList.new([label for _, label in protocol.CLOCK_STYLES])
+        )
+        self._clock_style_row.connect("notify::selected", self._on_clock_style_changed)
+        live_group.add(self._clock_style_row)
+
         self._music_row = Adw.ActionRow(
             title="Audio Visualizer",
             subtitle="26-band live spectrum from PipeWire desktop audio",
@@ -426,13 +502,23 @@ class OledPage(Gtk.ScrolledWindow):
         root.append(image_group)
 
         # ---- App Behavior ----
-        app_group = Adw.PreferencesGroup(title="Tray Behavior")
+        app_group = Adw.PreferencesGroup(
+            title="Tray Behavior",
+            description="Clock sync runs via systemd even when this window is closed",
+        )
         self._tray_row = Adw.SwitchRow(
             title="Keep Running in System Tray",
             subtitle="Closing or minimizing hides the window to Ubuntu's top bar",
         )
         self._tray_row.connect("notify::active", self._on_tray_pref_toggled)
         app_group.add(self._tray_row)
+
+        self._autostart_row = Adw.SwitchRow(
+            title="Start Minimized at Login",
+            subtitle="Launch the tray icon automatically when you log in",
+        )
+        self._autostart_row.connect("notify::active", self._on_autostart_toggled)
+        app_group.add(self._autostart_row)
         root.append(app_group)
 
         self.sync_from_controller()
@@ -473,6 +559,14 @@ class OledPage(Gtk.ScrolledWindow):
             if self._clock_fmt_dropdown.get_selected() != fmt_idx:
                 self._clock_fmt_dropdown.set_selected(fmt_idx)
             self._clock_fmt_dropdown.set_sensitive(connected and not busy)
+            style_idx = (
+                protocol.CLOCK_STYLE_IDS.index(st.clock_style)
+                if st.clock_style in protocol.CLOCK_STYLE_IDS
+                else 0
+            )
+            if self._clock_style_row.get_selected() != style_idx:
+                self._clock_style_row.set_selected(style_idx)
+            self._clock_style_row.set_sensitive(connected and not busy)
 
             for style_id, sbtn in self._music_style_buttons.items():
                 sbtn.set_active(
@@ -487,6 +581,7 @@ class OledPage(Gtk.ScrolledWindow):
                 self._image_row.set_subtitle("PNG, JPEG, GIF, WebP, or BMP (up to 32 frames)")
 
             self._tray_row.set_active(st.close_to_tray)
+            self._autostart_row.set_active(_is_autostart_enabled())
 
             self._upload_progress.set_visible(busy)
             if busy:
@@ -545,6 +640,14 @@ class OledPage(Gtk.ScrolledWindow):
         fmt = ("system", "12h", "24h")[dropdown.get_selected()]
         self._run_async(lambda: self._controller.set_clock_format(fmt))
 
+    def _on_clock_style_changed(self, row: Adw.ComboRow, _pspec: object) -> None:
+        if self._syncing:
+            return
+        idx = row.get_selected()
+        if 0 <= idx < len(protocol.CLOCK_STYLE_IDS):
+            style = protocol.CLOCK_STYLE_IDS[idx]
+            self._run_async(lambda: self._controller.set_clock_style(style))
+
     def _on_clock_toggled(self, btn: Gtk.ToggleButton) -> None:
         if self._syncing:
             return
@@ -602,3 +705,8 @@ class OledPage(Gtk.ScrolledWindow):
             return
         self._controller.state.close_to_tray = row.get_active()
         self._controller.state.save()
+
+    def _on_autostart_toggled(self, row: Adw.SwitchRow, _pspec: object) -> None:
+        if self._syncing:
+            return
+        _set_autostart_enabled(row.get_active())

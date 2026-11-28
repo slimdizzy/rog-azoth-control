@@ -53,4 +53,4 @@ azoth_control/
 - Low battery alert threshold (`0x51 0x3A`) & power-saving behavior (`0x51 0x39`)
 - Switch debounce tuning (`0x6C`, 15–50 ms)
 - Profile switcher (`0x51 0x00`, profiles 1–5 + default 6) synced with `Fn + 1–6`
-- Optional systemd user unit / GNOME Autostart toggle (`~/.config/autostart/io.github.azoth_control.desktop`)
+- Optional systemd user unit / GNOME Autostart toggle (`~/.config/autostart/io.github.azoth_control.desktop`) -> *(clock sync `azoth-clock.service` + login autostart toggle already implemented in Phase 1)*

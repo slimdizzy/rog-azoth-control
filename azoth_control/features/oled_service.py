@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import datetime
+import shutil
+import subprocess
 import threading
 import time
 from dataclasses import dataclass
@@ -18,23 +20,64 @@ from azoth_control.device.hidraw import (
     discover_azoth,
 )
 from azoth_control.device import protocol
+from azoth_control.features.clock_renderer import render_clock_frame
 from azoth_control.features.oled_image import OledAnimation, load_animation
 from azoth_control.features.spectrum import AudioMonitorCapture, BAND_COUNT
+
+CLOCK_SERVICE_NAME = "azoth-clock.service"
+
+
+def build_clock_packets(
+    state: AppState,
+    when: datetime.datetime,
+    use_24h: bool,
+    chunk: int = protocol.OLED_CHUNK_WIRED,
+) -> list[bytes]:
+    """Build HID packets for the active clock style (firmware 0x63 or RAM 0x67)."""
+    if state.clock_style == protocol.CLOCK_STYLE_FIRMWARE:
+        return [protocol.clock_time(when, use_24h=use_24h)]
+    frame = render_clock_frame(state.clock_style, when, use_24h=use_24h)
+    return protocol.oled_ram_image(frame, chunk=chunk)
+
+
+def clock_service_installed() -> bool:
+    """True when the user systemd unit for OLED clock sync is installed."""
+    unit = Path.home() / ".config" / "systemd" / "user" / CLOCK_SERVICE_NAME
+    return unit.is_file() and shutil.which("systemctl") is not None
+
+
+def set_clock_service_enabled(enabled: bool) -> bool:
+    """Enable/start or disable/stop the user systemd clock sync service."""
+    if not clock_service_installed():
+        return False
+    action = "enable" if enabled else "disable"
+    try:
+        res = subprocess.run(
+            ["systemctl", "--user", action, "--now", CLOCK_SERVICE_NAME],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5.0,
+            check=False,
+        )
+        return res.returncode == 0
+    except Exception:
+        return False
 
 
 class SystemClockFormat:
     """Cached GNOME 12h/24h preference (no subprocess per read).
 
-    Create on the GTK main thread so the ``changed`` signal is delivered by the
-    main loop; worker threads only read the cached boolean.
+    Create on the GLib/GTK main thread so the ``changed`` signal is delivered by
+    the main loop; worker threads only read the cached boolean.
     """
 
     _SCHEMA = "org.gnome.desktop.interface"
     _KEY = "clock-format"
 
-    def __init__(self) -> None:
+    def __init__(self, on_change: Callable[[], None] | None = None) -> None:
         self._use_24h: bool | None = None
         self._settings = None
+        self._on_change = None
         try:
             from gi.repository import Gio
 
@@ -43,6 +86,7 @@ class SystemClockFormat:
             if schema is not None and schema.has_key(self._KEY):
                 self._settings = Gio.Settings.new(self._SCHEMA)
                 self._refresh()
+                self._on_change = on_change
                 self._settings.connect(f"changed::{self._KEY}", lambda *_: self._refresh())
         except Exception:
             self._settings = None
@@ -50,6 +94,8 @@ class SystemClockFormat:
     def _refresh(self) -> None:
         if self._settings is not None:
             self._use_24h = self._settings.get_string(self._KEY) != "12h"
+            if self._on_change is not None:
+                self._on_change()
 
     @property
     def use_24h(self) -> bool:
@@ -72,13 +118,19 @@ class DeviceSnapshot:
 class OledController:
     """Thread-safe controller for the ASUS ROG Azoth OLED display."""
 
-    def __init__(self, state: AppState, auto_resume: bool = True) -> None:
+    def __init__(
+        self,
+        state: AppState,
+        auto_resume: bool = True,
+        manage_systemd: bool = True,
+    ) -> None:
         self.state = state
         self.snapshot = DeviceSnapshot(node=DeviceNode())
         self.current_animation: OledAnimation | None = None
         self.latest_spectrum: bytes = bytes(BAND_COUNT)
         # When False (CLI one-shots), never start clock/music streaming threads.
         self._auto_resume = auto_resume
+        self._manage_systemd = manage_systemd
         self._clock_format = SystemClockFormat()
 
         self._listeners: list[Callable[[], None]] = []
@@ -185,9 +237,12 @@ class OledController:
             and node.status == DeviceStatus.FOUND
             and prev_status != DeviceStatus.FOUND
             and self.state.oled_on
-            and self.state.oled_mode in ("clock", "music")
         ):
-            self._start_live_worker(self.state.oled_mode)
+            if self.state.oled_mode == "clock":
+                if not self._sync_clock_service(True):
+                    self._start_live_worker("clock")
+            elif self.state.oled_mode == "music":
+                self._start_live_worker("music")
 
         if changed:
             self._notify()
@@ -253,6 +308,12 @@ class OledController:
             return []
         return [protocol.oled_power(True), protocol.save()]
 
+    def _sync_clock_service(self, want_active: bool) -> bool:
+        """Start or stop azoth-clock.service when systemd user unit management is enabled."""
+        if not self._manage_systemd or not clock_service_installed():
+            return False
+        return set_clock_service_enabled(want_active)
+
     # ------------------------------------------------------------------
     # OLED Actions
     # ------------------------------------------------------------------
@@ -260,12 +321,17 @@ class OledController:
     def set_power(self, on: bool) -> bool:
         if not on:
             self._stop_live_worker()
+            self._sync_clock_service(False)
         ok = self._send_packets([protocol.oled_power(on), protocol.save()])
         if ok:
             self.state.oled_on = on
             self.state.save()
-            if on and self.state.oled_mode in ("clock", "music"):
-                self._start_live_worker(self.state.oled_mode)
+            if on:
+                if self.state.oled_mode == "clock":
+                    if not self._sync_clock_service(True):
+                        self._start_live_worker("clock")
+                elif self.state.oled_mode == "music":
+                    self._start_live_worker("music")
             self._notify()
         return ok
 
@@ -281,6 +347,7 @@ class OledController:
     def select_preset(self, index: int) -> bool:
         index = max(0, min(protocol.OLED_PRESET_COUNT - 1, int(index)))
         self._stop_live_worker()
+        self._sync_clock_service(False)
         ok = self._send_packets(
             self._power_on_prefix() + [protocol.oled_preset(index), protocol.save()]
         )
@@ -309,24 +376,42 @@ class OledController:
         self._notify()
         return True
 
+    def set_clock_style(self, style: str) -> bool:
+        if style not in protocol.CLOCK_STYLE_IDS:
+            return False
+        self.state.clock_style = style
+        self.state.save()
+        if self.state.oled_on and self.state.oled_mode == "clock":
+            return self.start_clock()
+        self._notify()
+        return True
+
     def start_clock(self) -> bool:
         self._stop_live_worker()
         use_24h = self.effective_use_24h()
-        ok = self._send_packets(
-            self._power_on_prefix()
-            + [protocol.clock_time(datetime.datetime.now(), use_24h=use_24h)]
+        node = discover_azoth()
+        chunk = (
+            node.oled_chunk_size
+            if node.status == DeviceStatus.FOUND
+            else protocol.OLED_CHUNK_WIRED
         )
+        packets = self._power_on_prefix() + build_clock_packets(
+            self.state, datetime.datetime.now(), use_24h, chunk=chunk
+        )
+        ok = self._send_packets(packets)
         if ok:
             self.state.oled_mode = "clock"
             self.state.oled_on = True
             self.state.save()
-            self._start_live_worker("clock")
+            if not self._sync_clock_service(True):
+                self._start_live_worker("clock")
             self._notify()
         return ok
 
     def start_music(self, style: int | None = None) -> bool:
         chosen = self.state.music_style if style is None else max(1, min(3, int(style)))
         self._stop_live_worker()
+        self._sync_clock_service(False)
         ok = self._send_packets(
             self._power_on_prefix() + [protocol.music_spectrum_start(chosen)]
         )
@@ -349,6 +434,7 @@ class OledController:
             return False
 
         self._stop_live_worker()
+        self._sync_clock_service(False)
         node = discover_azoth()
         chunk = node.oled_chunk_size if node.status == DeviceStatus.FOUND else protocol.OLED_CHUNK_WIRED
         packets = self._power_on_prefix()
@@ -426,24 +512,34 @@ class OledController:
         return not stop.is_set() and not self._stop_event.is_set()
 
     def _clock_loop(self, stop: threading.Event) -> None:
-        last_key: tuple[int, int, int, int, int, bool] | None = None
+        last_key: tuple[int, int, int, int, int, bool, str] | None = None
         while self._running(stop):
+            node = discover_azoth()
+            if node.status != DeviceStatus.FOUND:
+                last_key = None
+                stop.wait(2.0)
+                continue
             now = datetime.datetime.now()
             use_24h = self.effective_use_24h()
-            key = (now.year, now.month, now.day, now.hour, now.minute, use_24h)
+            style = self.state.clock_style
+            key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
             if key != last_key:
-                node = discover_azoth()
-                if node.status == DeviceStatus.FOUND:
-                    with device_lock():
-                        try:
-                            with HidrawLink(node.path, node.report_id, timeout_ms=400) as link:
-                                reply = link.transact(
-                                    protocol.clock_time(now, use_24h=use_24h)
-                                )
-                                if reply and not protocol.is_rejected(reply):
-                                    last_key = key
-                        except OSError:
-                            pass
+                packets = build_clock_packets(
+                    self.state, now, use_24h, chunk=node.oled_chunk_size
+                )
+                with device_lock():
+                    try:
+                        with HidrawLink(node.path, node.report_id, timeout_ms=500) as link:
+                            sent_ok = True
+                            for pkt in packets:
+                                reply = link.transact(pkt)
+                                if not reply or protocol.is_rejected(reply):
+                                    sent_ok = False
+                                    break
+                            if sent_ok:
+                                last_key = key
+                    except OSError:
+                        last_key = None
             stop.wait(2.0)
 
     def _music_loop(self, stop: threading.Event) -> None:

@@ -22,10 +22,16 @@ sed "s|^Exec=azoth-control$|Exec=${BIN_DIR}/azoth-control|" \
     > "${APP_DIR}/io.github.azoth_control.desktop"
 update-desktop-database "${APP_DIR}" 2>/dev/null || true
 
+SYSTEMD_DIR="${HOME}/.config/systemd/user"
+mkdir -p "${SYSTEMD_DIR}"
+cp "${SCRIPT_DIR}/data/azoth-clock.service" "${SYSTEMD_DIR}/azoth-clock.service"
+systemctl --user daemon-reload 2>/dev/null || true
+
 echo "Installed ROG Azoth Control:"
 echo "  Launcher: ${BIN_DIR}/azoth-control"
 echo "  Desktop:  ${APP_DIR}/io.github.azoth_control.desktop"
 echo "  Icons:    ${ICON_DIR}/"
+echo "  Service:  ${SYSTEMD_DIR}/azoth-clock.service"
 
 if [[ ! -f /etc/udev/rules.d/70-rog-azoth.rules ]]; then
     echo ""

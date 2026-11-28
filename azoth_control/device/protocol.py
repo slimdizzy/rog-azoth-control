@@ -34,6 +34,21 @@ MUSIC_STYLES = (
     (MUSIC_STYLE_LINE, "Line"),
 )
 
+# Clock display styles
+CLOCK_STYLE_MODERN = "modern"
+CLOCK_STYLE_RETRO = "retro"
+CLOCK_STYLE_MINIMAL = "minimal"
+CLOCK_STYLE_ANALOG = "analog"
+CLOCK_STYLE_FIRMWARE = "firmware"
+CLOCK_STYLES = (
+    (CLOCK_STYLE_MODERN, "Clean Modern"),
+    (CLOCK_STYLE_RETRO, "7-Segment Retro"),
+    (CLOCK_STYLE_MINIMAL, "Minimal Large"),
+    (CLOCK_STYLE_ANALOG, "Analog + Digital"),
+    (CLOCK_STYLE_FIRMWARE, "Firmware Native"),
+)
+CLOCK_STYLE_IDS = tuple(sid for sid, _ in CLOCK_STYLES)
+
 
 def _clamp(value: int, low: int, high: int) -> int:
     return max(low, min(high, int(value)))
@@ -204,6 +219,45 @@ def music_bands(bands: bytes | Sequence[int]) -> bytes:
     """Push 26 audio spectrum bar heights (0-255 each)."""
     raw = bytes(b & 0xFF for b in bands)[: REPORT_SIZE - 4]
     return report(bytes((0x67, 0x02, 0x00, 0x00)) + raw)
+
+
+def oled_ram_image(
+    frame: bytes,
+    chunk: int = OLED_CHUNK_WIRED,
+) -> list[bytes]:
+    """Build the 0x67 RAM-only 208x64 bitmap packets (countdown idx, no flash commit)."""
+    normalized = frame[:OLED_FRAME_BYTES].ljust(OLED_FRAME_BYTES, b"\x00")
+    remainder = len(normalized) % chunk
+    if remainder:
+        normalized += b"\x00" * (chunk - remainder)
+
+    packet_count = len(normalized) // chunk
+    packets: list[bytes] = [
+        report(
+            (
+                0x67,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                packet_count & 0xFF,
+                (packet_count >> 8) & 0xFF,
+                OLED_WIDTH & 0xFF,
+                (OLED_WIDTH >> 8) & 0xFF,
+                OLED_HEIGHT & 0xFF,
+                (OLED_HEIGHT >> 8) & 0xFF,
+            )
+        )
+    ]
+    for i in range(packet_count):
+        countdown_index = packet_count - 1 - i
+        header = bytes(
+            (0x67, 0x01, countdown_index & 0xFF, (countdown_index >> 8) & 0xFF)
+        )
+        slice_bytes = normalized[i * chunk : (i + 1) * chunk]
+        packets.append(report(header + slice_bytes))
+    return packets
 
 
 # ---------------------------------------------------------------------------

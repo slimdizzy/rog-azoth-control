@@ -8,7 +8,12 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from azoth_control.device.protocol import format_hex_color, parse_hex_color
+from azoth_control.device.protocol import (
+    CLOCK_STYLE_IDS,
+    CLOCK_STYLE_MODERN,
+    format_hex_color,
+    parse_hex_color,
+)
 
 _SAVE_LOCK = threading.Lock()
 
@@ -33,6 +38,7 @@ class AppState:
     oled_image_path: str = ""
     music_style: int = 1  # 1=Bars, 2=Mirrored, 3=Line
     clock_format: str = "system"  # "system", "12h", "24h"
+    clock_style: str = CLOCK_STYLE_MODERN
     close_to_tray: bool = True
     start_minimized: bool = False
     rgb_on: bool = True
@@ -74,6 +80,8 @@ class AppState:
             state.oled_mode = "preset"
         if state.clock_format not in ("system", "12h", "24h"):
             state.clock_format = "system"
+        if state.clock_style not in CLOCK_STYLE_IDS:
+            state.clock_style = CLOCK_STYLE_MODERN
         state.rgb_on = bool(state.rgb_on)
         state.rgb_effect = max(0, min(9, int(state.rgb_effect)))
         state.rgb_brightness = max(0, min(100, int(state.rgb_brightness)))

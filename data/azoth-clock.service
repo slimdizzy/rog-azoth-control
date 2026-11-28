@@ -1,0 +1,12 @@
+[Unit]
+Description=ASUS ROG Azoth OLED Clock Sync
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/azoth-control --clock-daemon
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

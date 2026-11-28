@@ -33,7 +33,7 @@ class OledAnimation:
 
 
 def encode_frame(image: Image.Image) -> bytes:
-    """Fit any Pillow Image onto 208x64 and pack as 4-bit grayscale (high nibble left)."""
+    """Fit any Pillow Image onto 208x64 and pack as 4-bit grayscale (low nibble left)."""
     rgba = image.convert("RGBA")
     # Composite transparency onto pure black (OLED off pixels)
     bg = Image.new("RGBA", rgba.size, (0, 0, 0, 255))
@@ -72,7 +72,7 @@ def encode_frame(image: Image.Image) -> bytes:
             s1 = g1 * 15 + (bayer_row[x1 & 3] * 255) // 16 - 120
             l1 = max(0, min(15, (s1 + 127) // 255))
 
-            out[row_dst + x_pair] = (l0 << 4) | l1
+            out[row_dst + x_pair] = (l1 << 4) | l0
 
     return bytes(out)
 
@@ -83,8 +83,8 @@ def decode_frame_rgba(frame: bytes) -> bytes:
     padded = frame[:OLED_FRAME_BYTES].ljust(OLED_FRAME_BYTES, b"\x00")
     dst = 0
     for byte in padded:
-        left = (byte >> 4) * 17
-        right = (byte & 0x0F) * 17
+        left = (byte & 0x0F) * 17
+        right = (byte >> 4) * 17
         rgba[dst] = left
         rgba[dst + 1] = left
         rgba[dst + 2] = left
