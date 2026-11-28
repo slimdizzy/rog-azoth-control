@@ -525,24 +525,36 @@ class OledController:
 
     def _clock_loop(self, stop: threading.Event) -> None:
         last_key: tuple[int, int, int, int, int, bool, str] | None = None
+        last_sent_mono = 0.0
+        cached_packets: list[bytes] = []
         while self._running(stop):
             node = discover_azoth()
             if node.status != DeviceStatus.FOUND:
                 last_key = None
+                cached_packets = []
                 stop.wait(2.0)
                 continue
             now = datetime.datetime.now()
             use_24h = self.effective_use_24h()
             style = self.state.clock_style
             key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
-            if key != last_key:
-                packets = build_clock_packets(
-                    self.state,
-                    now,
-                    use_24h,
-                    chunk=node.oled_chunk_size,
-                    enter_mode=(last_key is None),
-                )
+            is_ram_style = style != protocol.CLOCK_STYLE_FIRMWARE
+            keepalive_due = is_ram_style and (time.monotonic() - last_sent_mono >= 15.0)
+            if key != last_key or keepalive_due:
+                if key == last_key and cached_packets:
+                    packets = cached_packets
+                else:
+                    enter_mode = last_key is None
+                    packets = build_clock_packets(
+                        self.state,
+                        now,
+                        use_24h,
+                        chunk=node.oled_chunk_size,
+                        enter_mode=enter_mode,
+                    )
+                    cached_packets = (
+                        packets[1:] if (enter_mode and is_ram_style) else packets
+                    )
                 with device_lock():
                     try:
                         with HidrawLink(node.path, node.report_id, timeout_ms=500) as link:
@@ -554,8 +566,10 @@ class OledController:
                                     break
                             if sent_ok:
                                 last_key = key
+                                last_sent_mono = time.monotonic()
                     except OSError:
                         last_key = None
+                        cached_packets = []
             stop.wait(2.0)
 
     def _music_loop(self, stop: threading.Event) -> None:

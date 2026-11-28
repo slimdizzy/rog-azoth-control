@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import signal
+import time
 
 from gi.repository import Gio, GLib
 
@@ -26,6 +27,9 @@ from azoth_control.features.oled_service import (
 )
 
 
+_RAM_KEEPALIVE_S = 15.0
+
+
 class ClockDaemon:
     """GLib main-loop daemon that syncs the Azoth OLED clock in the background."""
 
@@ -36,6 +40,8 @@ class ClockDaemon:
         self._clock_format = SystemClockFormat(on_change=self._on_external_trigger)
 
         self._last_sent_key: tuple[int, int, int, int, int, bool, str] | None = None
+        self._last_sent_mono: float = 0.0
+        self._cached_packets: list[bytes] = []
         self._was_connected: bool = False
         self._force_refresh: bool = True
         self._timer_id: int = 0
@@ -150,6 +156,7 @@ class ClockDaemon:
         self._reload_state_if_changed()
         if not (self._state.oled_on and self._state.oled_mode == "clock"):
             self._last_sent_key = None
+            self._cached_packets = []
             return
 
         node = discover_azoth()
@@ -165,16 +172,28 @@ class ClockDaemon:
         use_24h = self._effective_use_24h()
         style = self._state.clock_style
         key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
-        if key == self._last_sent_key and not self._force_refresh:
+        is_ram_style = style != protocol.CLOCK_STYLE_FIRMWARE
+        keepalive_due = is_ram_style and (
+            time.monotonic() - self._last_sent_mono >= _RAM_KEEPALIVE_S
+        )
+        if key == self._last_sent_key and not self._force_refresh and not keepalive_due:
             return
 
-        packets = build_clock_packets(
-            self._state,
-            now,
-            use_24h,
-            chunk=node.oled_chunk_size,
-            enter_mode=self._force_refresh,
-        )
+        if key == self._last_sent_key and self._cached_packets and not self._force_refresh:
+            packets = self._cached_packets
+        else:
+            enter_mode = self._force_refresh
+            packets = build_clock_packets(
+                self._state,
+                now,
+                use_24h,
+                chunk=node.oled_chunk_size,
+                enter_mode=enter_mode,
+            )
+            self._cached_packets = (
+                packets[1:] if (enter_mode and is_ram_style) else packets
+            )
+
         with device_lock():
             try:
                 with HidrawLink(node.path, node.report_id, timeout_ms=500) as link:
@@ -186,6 +205,7 @@ class ClockDaemon:
                             break
                     if sent_ok:
                         self._last_sent_key = key
+                        self._last_sent_mono = time.monotonic()
                         self._force_refresh = False
             except OSError:
                 self._was_connected = False
