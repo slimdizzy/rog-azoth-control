@@ -15,6 +15,22 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/oled.png" alt="OLED Display — Animations, Custom GIFs, Live Clock &amp; Audio Visualizer" width="820" />
+  <br />
+  <sub><strong>OLED Display</strong> — Built-in animations, custom image/GIF upload, synced live clock &amp; 26-band audio visualizer</sub>
+</p>
+
+| RGB Lighting | Key Remapping |
+| :---: | :---: |
+| ![RGB Lighting](docs/screenshots/lighting.png) | ![Key Remapping](docs/screenshots/keys.png) |
+| **Control Knob** | **Power &amp; Profiles** |
+| ![Control Knob](docs/screenshots/knob.png) | ![Power &amp; Profiles](docs/screenshots/power.png) |
+
+---
+
 ## Quick Install (Step by Step)
 
 ### Option A: `.deb` Package (Ubuntu / Debian / Pop!_OS / Linux Mint — Easiest)
