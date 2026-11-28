@@ -418,6 +418,49 @@ def remap_key(key: int, code: int, param: int = 0x00) -> bytes:
 
 
 # ---------------------------------------------------------------------------
+# Control Knob commands (Phase 4 — implemented)
+# ---------------------------------------------------------------------------
+
+KNOB_VOLUME = 0x00
+KNOB_MEDIA = 0x01
+KNOB_KEYBOARD_BRIGHTNESS = 0x02
+KNOB_OLED_BRIGHTNESS = 0x03
+KNOB_EFFECT = 0x04
+KNOB_CUSTOM = 0x07
+
+KNOB_FUNCTIONS: tuple[tuple[int, str, str, bool], ...] = (
+    (KNOB_VOLUME, "System Volume", "Adjust volume up/down and press to mute", True),
+    (KNOB_MEDIA, "Media Track", "Skip next/previous track and press to play or pause", True),
+    (KNOB_KEYBOARD_BRIGHTNESS, "Keyboard Brightness", "Adjust RGB backlighting brightness", True),
+    (KNOB_OLED_BRIGHTNESS, "OLED Brightness", "Adjust OLED display brightness", True),
+    (KNOB_EFFECT, "Lighting Effect", "Cycle onboard RGB lighting effects", True),
+    (KNOB_CUSTOM, "Custom Function", "Use your own turn up, press, and turn down bindings", False),
+)
+
+KNOB_SCROLL_UP = 0xA4
+KNOB_CLICK = 0xA5
+KNOB_SCROLL_DOWN = 0xA6
+
+KNOB_SLOTS: tuple[tuple[int, str, str], ...] = (
+    (KNOB_SCROLL_UP, "Turn Up", "Action sent when nudging the 3-way knob upward"),
+    (KNOB_CLICK, "Press", "Action sent when pressing the knob inward"),
+    (KNOB_SCROLL_DOWN, "Turn Down", "Action sent when nudging the 3-way knob downward"),
+)
+
+
+def knob_function(function: int, enabled: bool) -> bytes:
+    """Enable or disable a function in the 3-way control knob carousel (follow with save())."""
+    return report((0x71, 0x00, 0x00, 0x00, function & 0xFF, 0x01 if enabled else 0x00))
+
+
+def knob_custom(slot: int, code: int, param: int = 0x00) -> bytes:
+    """Assign a custom action to a control knob slot (follow with save())."""
+    return report(
+        (0x71, 0x01, 0x00, 0x00, KNOB_CUSTOM, slot & 0xFF, 0x00, code & 0xFF, param & 0xFF)
+    )
+
+
+# ---------------------------------------------------------------------------
 # Future Control Center hooks (see ROADMAP.md)
 # ---------------------------------------------------------------------------
 

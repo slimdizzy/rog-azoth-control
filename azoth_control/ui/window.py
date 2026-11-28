@@ -11,9 +11,11 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 from azoth_control import APP_NAME, APP_VERSION
 from azoth_control.device.hidraw import DeviceStatus
 from azoth_control.features.keymap_service import KeymapController
+from azoth_control.features.knob_service import KnobController
 from azoth_control.features.lighting_service import LightingController
 from azoth_control.features.oled_service import OledController
 from azoth_control.ui.keys_page import KeysPage
+from azoth_control.ui.knob_page import KnobPage
 from azoth_control.ui.lighting_page import LightingPage
 from azoth_control.ui.oled_page import OledPage
 
@@ -21,13 +23,7 @@ _NAV_SECTIONS = (
     ("oled", "OLED Display", "video-display-symbolic", True, ""),
     ("lighting", "RGB Lighting", "weather-clear-symbolic", True, ""),
     ("keys", "Key Remapping", "input-keyboard-symbolic", True, ""),
-    (
-        "knob",
-        "Control Knob",
-        "multimedia-volume-control-symbolic",
-        False,
-        "Phase 4: Configure the 3-way control knob carousel functions and custom scroll/click actions (opcode 0x71).",
-    ),
+    ("knob", "Control Knob", "multimedia-volume-control-symbolic", True, ""),
     (
         "power",
         "Power & Profiles",
@@ -47,6 +43,7 @@ class AzothWindow(Adw.ApplicationWindow):
         controller: OledController,
         lighting_controller: LightingController,
         keymap_controller: KeymapController,
+        knob_controller: KnobController,
         on_quit_requested,
         on_visibility_changed,
     ) -> None:
@@ -54,6 +51,7 @@ class AzothWindow(Adw.ApplicationWindow):
         self._controller = controller
         self._lighting_controller = lighting_controller
         self._keymap_controller = keymap_controller
+        self._knob_controller = knob_controller
         self._on_quit_requested = on_quit_requested
         self._on_visibility_changed = on_visibility_changed
         self._surface_handler_id = 0
@@ -170,6 +168,9 @@ class AzothWindow(Adw.ApplicationWindow):
         self._keys_page = KeysPage(keymap_controller, controller, self)
         self._stack.add_named(self._keys_page, "keys")
 
+        self._knob_page = KnobPage(knob_controller, controller, self)
+        self._stack.add_named(self._knob_page, "knob")
+
         for sec_id, title, icon_name, implemented, desc in _NAV_SECTIONS:
             if implemented:
                 continue
@@ -223,6 +224,7 @@ class AzothWindow(Adw.ApplicationWindow):
         self._oled_page.cleanup()
         self._lighting_page.cleanup()
         self._keys_page.cleanup()
+        self._knob_page.cleanup()
 
     def _on_nav_selected(self, _box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if row is None:
@@ -233,6 +235,7 @@ class AzothWindow(Adw.ApplicationWindow):
             "oled": "Visualizations and Settings",
             "lighting": "Effects, Colors, and Brightness",
             "keys": "Interactive 75% Keyboard Remapper",
+            "knob": "3-Way Knob Carousel and Custom Bindings",
         }
         for s_id, title, _icon, implemented, _desc in _NAV_SECTIONS:
             if s_id == sec_id:
@@ -285,3 +288,4 @@ class AzothWindow(Adw.ApplicationWindow):
         self._oled_page.sync_from_controller()
         self._lighting_page.sync_from_controller()
         self._keys_page.sync_from_controller()
+        self._knob_page.sync_from_controller()

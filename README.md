@@ -19,6 +19,10 @@ Native GTK4 / Libadwaita control center for the **ASUS ROG Azoth** mechanical ke
 - **Interactive 75% Keyboard Map:** Click any of the 81 keys to remap it to another keyboard key, media action (Mute, Volume, Play/Pause, Next/Previous, Stop), mouse button (Left/Right Click), or Copilot.
 - **Onboard Persistence & Reset:** Saved directly to keyboard onboard memory (`0x51 0x20` + `0x50 0x55`) with per-key undo and full factory reset.
 
+### Control Knob (Phase 4)
+- **Carousel Functions:** Enable or disable System Volume, Media Track, Keyboard Brightness, OLED Brightness, Lighting Effect, and Custom Function (`0x71 0x00`).
+- **Custom Bindings:** Bind Turn Up, Press, and Turn Down to any key, media action, mouse click, or Copilot (`0x71 0x01`), with one-click reset to defaults.
+
 ### Desktop Integration & CLI
 - **GNOME System Tray:** Closes cleanly into Ubuntu's top bar with quick toggles for OLED animations, clock, audio visualizer, OLED power, and RGB lighting power.
 - **CLI Support:** Automate changes from scripts or shortcuts (forwards to the running tray app when active):

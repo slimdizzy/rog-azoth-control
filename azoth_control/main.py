@@ -15,6 +15,7 @@ from azoth_control.config import AppState
 from azoth_control.device import protocol
 from azoth_control.device.hidraw import DeviceStatus
 from azoth_control.features.keymap_service import KeymapController
+from azoth_control.features.knob_service import KnobController
 from azoth_control.features.lighting_service import LightingController, resolve_effect
 from azoth_control.features.oled_service import OledController
 
@@ -48,6 +49,7 @@ def _build_application_class():
             self._controller: OledController | None = None
             self._lighting: LightingController | None = None
             self._keymap: KeymapController | None = None
+            self._knob: KnobController | None = None
             self._jobs: ThreadPoolExecutor | None = None
             self._window: AzothWindow | None = None
             self._tray: TrayIndicator | None = None
@@ -64,6 +66,7 @@ def _build_application_class():
             self._controller = OledController(self._state)
             self._lighting = LightingController(self._state, self._controller)
             self._keymap = KeymapController(self._state, self._controller)
+            self._knob = KnobController(self._state, self._controller)
             # One worker keeps tray/CLI commands in the order they were issued.
             self._jobs = ThreadPoolExecutor(max_workers=1, thread_name_prefix="azoth-job")
             self._controller.add_listener(self._schedule_ui_sync)
@@ -122,6 +125,7 @@ def _build_application_class():
                 self._controller is not None
                 and self._lighting is not None
                 and self._keymap is not None
+                and self._knob is not None
                 and self._state is not None
             )
             first_creation = self._window is None
@@ -131,6 +135,7 @@ def _build_application_class():
                     controller=self._controller,
                     lighting_controller=self._lighting,
                     keymap_controller=self._keymap,
+                    knob_controller=self._knob,
                     on_quit_requested=self.quit_app,
                     on_visibility_changed=self._notify_tray,
                 )

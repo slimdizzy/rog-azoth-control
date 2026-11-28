@@ -44,9 +44,9 @@ azoth_control/
 - [x] Interactive visual keyboard map in `ui/keys_page.py` to rebind keys to standard keys, media keys, mouse actions, Copilot, or reset defaults (`0xFF 0x00`)
 
 ## Phase 4 — Control Knob (`features/knob_service.py` + `ui/knob_page.py`)
-- Add `protocol.knob_function(func, enabled)` (`0x71 0x00`) and `protocol.knob_custom(slot, code, param)` (`0x71 0x01`)
-- Toggle which functions appear in the 3-way knob carousel (Volume, Media, RGB Brightness, OLED Brightness, Lighting Effect, Custom)
-- Bind custom Scroll Up (`0xA4`), Click (`0xA5`), and Scroll Down (`0xA6`) actions
+- [x] `protocol.knob_function(func, enabled)` (`0x71 0x00`) and `protocol.knob_custom(slot, code, param)` (`0x71 0x01`)
+- [x] Toggle which functions appear in the 3-way knob carousel (Volume, Media, RGB Brightness, OLED Brightness, Lighting Effect, Custom)
+- [x] Bind custom Scroll Up (`0xA4`), Click (`0xA5`), and Scroll Down (`0xA6`) actions
 
 ## Phase 5 — Power, Debounce & Onboard Profiles (`features/power_service.py` + `ui/power_page.py`)
 - Sleep timeout (`0x51 0x38`: 1/2/3/5/10 min or never)
