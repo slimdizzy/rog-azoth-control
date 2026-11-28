@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ROG Azoth Control
+GenericName=Keyboard Control Center
+Comment=Control the ASUS ROG Azoth OLED display and RGB lighting
+Exec=azoth-control
+Icon=io.github.azoth_control
+Terminal=false
+Categories=Utility;HardwareSettings;GTK;
+Keywords=asus;rog;azoth;keyboard;oled;rgb;lighting;visualizer;
+StartupNotify=true
+StartupWMClass=io.github.azoth_control

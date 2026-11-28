@@ -1,0 +1,4 @@
+# ASUS ROG Azoth: wired USB-C (1a83), 2.4 GHz dongle (1a85), ROG Omni receiver (1ace)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a83", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a85", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1ace", MODE="0660", GROUP="plugdev", TAG+="uaccess"

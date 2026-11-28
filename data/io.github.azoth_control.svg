@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e2230"/>
+      <stop offset="100%" stop-color="#0f1119"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff2e63"/>
+      <stop offset="55%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#06d6f0"/>
+    </linearGradient>
+    <linearGradient id="oledGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App squircle base -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="24.5" fill="none" stroke="url(#accent)" stroke-width="2.5" opacity="0.85"/>
+
+  <!-- Keyboard body silhouette -->
+  <rect x="18" y="28" width="92" height="72" rx="12" fill="#181b26" stroke="#30364a" stroke-width="2"/>
+
+  <!-- Top-right signature ROG Azoth OLED screen bezel -->
+  <rect x="64" y="34" width="40" height="18" rx="4" fill="#05070b" stroke="url(#accent)" stroke-width="1.6"/>
+  <!-- OLED spectrum bars inside the screen -->
+  <g fill="url(#oledGlow)">
+    <rect x="69" y="45" width="2.5" height="4" rx="1"/>
+    <rect x="73.5" y="41" width="2.5" height="8" rx="1"/>
+    <rect x="78" y="38" width="2.5" height="11" rx="1"/>
+    <rect x="82.5" y="42" width="2.5" height="7" rx="1"/>
+    <rect x="87" y="37" width="2.5" height="12" rx="1"/>
+    <rect x="91.5" y="40" width="2.5" height="9" rx="1"/>
+    <rect x="96" y="44" width="2.5" height="5" rx="1"/>
+  </g>
+
+  <!-- Function row keys (left of OLED) -->
+  <g fill="#2b3145">
+    <rect x="24" y="36" width="9" height="9" rx="2.5" fill="#ff2e63"/>
+    <rect x="36" y="36" width="8" height="9" rx="2.5"/>
+    <rect x="46.5" y="36" width="8" height="9" rx="2.5"/>
+  </g>
+
+  <!-- Keycap rows -->
+  <g fill="#2b3145">
+    <!-- Row 1 -->
+    <rect x="24" y="56" width="10" height="10" rx="2.5"/>
+    <rect x="36.5" y="56" width="10" height="10" rx="2.5"/>
+    <rect x="49" y="56" width="10" height="10" rx="2.5"/>
+    <rect x="61.5" y="56" width="10" height="10" rx="2.5"/>
+    <rect x="74" y="56" width="10" height="10" rx="2.5"/>
+    <rect x="86.5" y="56" width="17.5" height="10" rx="2.5"/>
+    <!-- Row 2 -->
+    <rect x="24" y="69" width="14" height="10" rx="2.5"/>
+    <rect x="40.5" y="69" width="10" height="10" rx="2.5"/>
+    <rect x="53" y="69" width="10" height="10" rx="2.5"/>
+    <rect x="65.5" y="69" width="10" height="10" rx="2.5"/>
+    <rect x="78" y="69" width="10" height="10" rx="2.5"/>
+    <rect x="90.5" y="69" width="13.5" height="10" rx="2.5" fill="#38bdf8" opacity="0.85"/>
+    <!-- Row 3 (Spacebar + modifiers) -->
+    <rect x="24" y="82" width="12" height="10" rx="2.5"/>
+    <rect x="38.5" y="82" width="38" height="10" rx="2.5" fill="#38405a"/>
+    <rect x="79" y="82" width="11" height="10" rx="2.5"/>
+    <rect x="92.5" y="82" width="11.5" height="10" rx="2.5"/>
+  </g>
+</svg>
