@@ -12,6 +12,7 @@ from azoth_control.device import keymap
 from azoth_control.device.protocol import (
     CLOCK_STYLE_IDS,
     CLOCK_STYLE_MODERN,
+    OLED_PRESET_COUNT,
     format_hex_color,
     parse_hex_color,
 )
@@ -77,7 +78,7 @@ class AppState:
         filtered = {k: v for k, v in raw.items() if k in valid_fields}
         state = cls(**filtered)
         state.oled_brightness = max(0, min(100, int(state.oled_brightness)))
-        state.oled_preset = max(0, min(5, int(state.oled_preset)))
+        state.oled_preset = max(0, min(OLED_PRESET_COUNT - 1, int(state.oled_preset)))
         state.music_style = max(1, min(3, int(state.music_style)))
         if state.oled_mode not in ("preset", "image", "clock", "music"):
             state.oled_mode = "preset"

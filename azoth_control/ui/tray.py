@@ -11,6 +11,7 @@ from typing import Callable
 from gi.repository import Gio, GLib
 
 from azoth_control import APP_ID, APP_NAME
+from azoth_control.device import protocol
 
 _SNI_PATH = "/StatusNotifierItem"
 _MENU_PATH = "/Menu"
@@ -317,7 +318,7 @@ class TrayIndicator:
             ),
         ]
 
-        for idx in range(6):
+        for idx in range(protocol.OLED_PRESET_COUNT):
             active = oled_on and mode == "preset" and preset == idx
             items.append(
                 (
@@ -420,7 +421,7 @@ class TrayIndicator:
     def _dispatch_menu_click(self, item_id: int) -> None:
         if item_id == 1:
             self._on_toggle_window()
-        elif 10 <= item_id <= 15:
+        elif 10 <= item_id < 10 + protocol.OLED_PRESET_COUNT:
             self._on_select_preset(item_id - 10)
         elif item_id == 20:
             self._on_select_clock()

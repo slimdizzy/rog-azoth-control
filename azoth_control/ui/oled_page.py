@@ -78,8 +78,8 @@ class OledPreviewWidget(Gtk.DrawingArea):
         self._cached_clock_key: tuple | None = None
         self._cached_clock_frame: bytes | None = None
 
-        self.set_content_width(416)
-        self.set_content_height(128)
+        self.set_content_width(protocol.OLED_WIDTH * 2 + 16)
+        self.set_content_height(protocol.OLED_HEIGHT * 2 + 16)
         self.set_hexpand(True)
         self.set_vexpand(False)
         self.set_draw_func(self._on_draw)
@@ -118,15 +118,15 @@ class OledPreviewWidget(Gtk.DrawingArea):
     def _on_draw(
         self, _area: Gtk.DrawingArea, cr: cairo.Context, width: int, height: int
     ) -> None:
-        # Compute 208:64 aspect-fitted bezel rectangle
-        pad = 6
-        avail_w = max(1, width - pad * 2)
-        avail_h = max(1, height - pad * 2)
-        scale = min(avail_w / protocol.OLED_WIDTH, avail_h / protocol.OLED_HEIGHT)
+        # Compute exact integer scale so 208x64 pixels map crisply without resampling blur
+        pad = 8
+        avail_w = max(protocol.OLED_WIDTH, width - pad * 2)
+        avail_h = max(protocol.OLED_HEIGHT, height - pad * 2)
+        scale = max(1, min(avail_w // protocol.OLED_WIDTH, avail_h // protocol.OLED_HEIGHT))
         draw_w = protocol.OLED_WIDTH * scale
         draw_h = protocol.OLED_HEIGHT * scale
-        x0 = (width - draw_w) / 2.0
-        y0 = (height - draw_h) / 2.0
+        x0 = (width - draw_w) // 2
+        y0 = (height - draw_h) // 2
 
         # Bezel background
         radius = 12.0
@@ -420,7 +420,7 @@ class OledPage(Gtk.ScrolledWindow):
 
         root.append(display_group)
 
-        # ---- Built-in Firmware Visualizations (Presets 1-6) ----
+        # ---- Built-in Firmware Visualizations (Presets 1-5) ----
         presets_group = Adw.PreferencesGroup(
             title="Built-in Animations",
             description="Stored directly in keyboard firmware — persist across reboots with no background process",
@@ -432,7 +432,7 @@ class OledPage(Gtk.ScrolledWindow):
             btn.add_css_class("pill")
             btn.set_size_request(-1, 42)
             btn.connect("toggled", self._on_preset_toggled, idx)
-            preset_grid.attach(btn, idx % 3, idx // 3, 1, 1)
+            preset_grid.attach(btn, idx, 0, 1, 1)
             self._preset_buttons.append(btn)
         presets_group.add(preset_grid)
         root.append(presets_group)

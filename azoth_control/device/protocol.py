@@ -21,8 +21,8 @@ OLED_FRAME_BYTES = OLED_BYTES_PER_ROW * OLED_HEIGHT  # 6,656 bytes
 OLED_CHUNK_WIRED = 60
 OLED_CHUNK_RECEIVER = 59  # Report ID takes 1 byte on the Omni receiver
 
-# Built-in firmware animations stored on the keyboard (0..5)
-OLED_PRESET_COUNT = 6
+# Built-in firmware animations stored on the keyboard (0..4)
+OLED_PRESET_COUNT = 5
 
 # Audio spectrum styles (0x67)
 MUSIC_STYLE_BARS = 1

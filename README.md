@@ -5,7 +5,7 @@ Native GTK4 / Libadwaita control center for the **ASUS ROG Azoth** mechanical ke
 ## Features
 
 ### OLED Display (Phase 1)
-- **Built-in Animations (1–6):** Switch between all 6 firmware animations stored on the keyboard (survive reboots with no daemon).
+- **Built-in Animations (1–5):** Switch between all 5 firmware animations stored on the keyboard (survive reboots with no daemon).
 - **OLED Power & Brightness:** Toggle the screen on/off and adjust brightness (0–100%).
 - **Custom Image & Animated GIF Upload:** Automatically fits any PNG, JPEG, GIF, WebP, or BMP to 208×64 with 4-bit Bayer dithering and uploads it to the keyboard.
 - **Live Digital Clock:** Keeps the keyboard's OLED clock synced every minute via a lightweight `systemd --user` service (`azoth-clock.service`), even when the app window is closed or the screen is locked, and re-syncs automatically on wake/unlock (supports 12-hour and 24-hour formats).

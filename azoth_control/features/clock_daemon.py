@@ -169,7 +169,11 @@ class ClockDaemon:
             return
 
         packets = build_clock_packets(
-            self._state, now, use_24h, chunk=node.oled_chunk_size
+            self._state,
+            now,
+            use_24h,
+            chunk=node.oled_chunk_size,
+            enter_mode=self._force_refresh,
         )
         with device_lock():
             try:

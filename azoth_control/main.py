@@ -12,6 +12,7 @@ from gi.repository import Gio, GLib
 
 from azoth_control import APP_ID, APP_NAME, APP_VERSION
 from azoth_control.config import AppState
+from azoth_control.device import protocol
 from azoth_control.device.hidraw import DeviceStatus
 from azoth_control.features.keymap_service import KeymapController
 from azoth_control.features.lighting_service import LightingController, resolve_effect
@@ -97,7 +98,7 @@ def _build_application_class():
             lighting = self._lighting
             assert ctrl is not None and lighting is not None
             handlers = {
-                "preset": ("i", lambda v: self._run_job(ctrl.select_preset, max(1, min(6, v)) - 1)),
+                "preset": ("i", lambda v: self._run_job(ctrl.select_preset, max(1, min(protocol.OLED_PRESET_COUNT, v)) - 1)),
                 "brightness": ("i", lambda v: self._run_job(ctrl.set_brightness, v)),
                 "power": ("b", lambda v: self._run_job(ctrl.set_power, v)),
                 "image": ("s", lambda v: self._run_job(ctrl.upload_image, v)),
@@ -389,7 +390,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--status", action="store_true", help="Print keyboard connection status and exit")
     parser.add_argument(
-        "--preset", type=int, choices=range(1, 7), metavar="1-6", help="Select built-in OLED animation (1-6)"
+        "--preset",
+        type=int,
+        choices=range(1, protocol.OLED_PRESET_COUNT + 1),
+        metavar=f"1-{protocol.OLED_PRESET_COUNT}",
+        help=f"Select built-in OLED animation (1-{protocol.OLED_PRESET_COUNT})",
     )
     parser.add_argument(
         "--brightness", type=int, metavar="0-100", help="Set OLED brightness percentage (0-100)"

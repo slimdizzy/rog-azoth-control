@@ -32,12 +32,20 @@ def build_clock_packets(
     when: datetime.datetime,
     use_24h: bool,
     chunk: int = protocol.OLED_CHUNK_WIRED,
+    enter_mode: bool = False,
 ) -> list[bytes]:
-    """Build HID packets for the active clock style (firmware 0x63 or RAM 0x67)."""
+    """Build HID packets for the active clock style (firmware 0x63 or RAM 0x67).
+
+    When entering RAM clock mode from another mode (e.g. a 0x61 preset),
+    sending 0x63 first transitions the firmware cleanly before 0x67 draws.
+    """
     if state.clock_style == protocol.CLOCK_STYLE_FIRMWARE:
         return [protocol.clock_time(when, use_24h=use_24h)]
     frame = render_clock_frame(state.clock_style, when, use_24h=use_24h)
-    return protocol.oled_ram_image(frame, chunk=chunk)
+    packets = protocol.oled_ram_image(frame, chunk=chunk)
+    if enter_mode:
+        packets.insert(0, protocol.clock_time(when, use_24h=use_24h))
+    return packets
 
 
 def clock_service_installed() -> bool:
@@ -396,7 +404,11 @@ class OledController:
             else protocol.OLED_CHUNK_WIRED
         )
         packets = self._power_on_prefix() + build_clock_packets(
-            self.state, datetime.datetime.now(), use_24h, chunk=chunk
+            self.state,
+            datetime.datetime.now(),
+            use_24h,
+            chunk=chunk,
+            enter_mode=True,
         )
         ok = self._send_packets(packets)
         if ok:
@@ -525,7 +537,11 @@ class OledController:
             key = (now.year, now.month, now.day, now.hour, now.minute, use_24h, style)
             if key != last_key:
                 packets = build_clock_packets(
-                    self.state, now, use_24h, chunk=node.oled_chunk_size
+                    self.state,
+                    now,
+                    use_24h,
+                    chunk=node.oled_chunk_size,
+                    enter_mode=(last_key is None),
                 )
                 with device_lock():
                     try:
