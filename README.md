@@ -112,7 +112,7 @@ Closing the window keeps ROG Azoth Control running quietly in your top-bar syste
 - **Built-in Animations (1–5):** Switch between all 5 firmware animations stored on the keyboard (survive reboots with no daemon).
 - **OLED Power & Brightness:** Toggle the screen on/off and adjust brightness (0–100%).
 - **Custom Image & Animated GIF Upload:** Automatically fits any PNG, JPEG, GIF, WebP, or BMP to 208×64 with 4-bit Bayer dithering and uploads it to the keyboard.
-- **Live Digital Clock:** 5 selectable clock faces (**Modern**, **Retro**, **Minimal**, **Analog**, **Firmware**) kept synced in the background by `azoth-clock.service` (`systemd --user`), even when the app window is closed or the screen is locked, with 12-hour/24-hour support and automatic wake/unlock re-sync.
+- **Live Digital Clock:** 5 selectable clock faces (**Modern**, **Retro**, **Minimal**, **Analog**, **Firmware**) kept synced in the background by `azoth-clock.service` (`systemd --user`), even when the app window is closed or the screen is locked, with 12-hour/24-hour support and automatic wake/unlock re-sync. The four custom faces render in RAM with zero flash wear; **Firmware Native** uses the keyboard's built-in clock mode (which never blanks when idle).
 - **Live Audio Visualizer:** Real-time 26-band FFT spectrum analyzer (**Bars**, **Mirrored**, or **Line**) capturing PipeWire/PulseAudio desktop audio.
 
 ### RGB Lighting
@@ -176,6 +176,8 @@ After updating, click **Quit** in the ROG Azoth Control tray menu and reopen the
   Ubuntu includes AppIndicator support out of the box. On vanilla GNOME (Fedora, Arch, Debian), install and enable the **AppIndicator and KStatusNotifierItem Support** GNOME Shell extension.
 - **Audio visualizer bars are not moving:**
   Make sure audio is currently playing and `pw-record` (`pipewire-bin` / `pipewire-utils`) or `parec` is installed.
+- **Custom clock styles dim and blank after ~1 minute without typing:**
+  This is built-in ASUS ROG Azoth firmware OLED burn-in protection for RAM-rendered (`0x67`) graphics and applies even in wired mode. Typing any key wakes the display right back up. If you want a clock that stays visible continuously without blanking while idle, choose **Firmware Native** under **Clock Style** in the **OLED Display** tab.
 - **Check the background OLED clock service:**
   ```bash
   systemctl --user status azoth-clock.service
