@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import math
 import os
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -40,10 +41,21 @@ def _set_autostart_enabled(enabled: bool) -> None:
             pass
         return
 
-    exec_bin = Path.home() / ".local" / "bin" / "azoth-control"
-    desktop_src = Path.home() / ".local" / "share" / "applications" / f"{APP_ID}.desktop"
-    if not desktop_src.is_file():
-        desktop_src = Path(__file__).resolve().parents[2] / "data" / f"{APP_ID}.desktop"
+    system_share = Path("/usr/share/rog-azoth-control")
+    local_bin = Path.home() / ".local" / "bin" / "azoth-control"
+    if Path(__file__).resolve().is_relative_to(system_share) and Path("/usr/bin/azoth-control").exists():
+        exec_bin = Path("/usr/bin/azoth-control")
+    elif local_bin.exists():
+        exec_bin = local_bin
+    else:
+        exec_bin = Path(shutil.which("azoth-control") or "/usr/bin/azoth-control")
+
+    desktop_candidates = (
+        Path.home() / ".local" / "share" / "applications" / f"{APP_ID}.desktop",
+        Path("/usr/share/applications") / f"{APP_ID}.desktop",
+        Path(__file__).resolve().parents[2] / "data" / f"{APP_ID}.desktop",
+    )
+    desktop_src = next((p for p in desktop_candidates if p.is_file()), desktop_candidates[-1])
 
     lines: list[str] = []
     if desktop_src.is_file():

@@ -21,3 +21,7 @@ env/
 
 # Temporary files
 *.tmp
+
+# Build artifacts
+dist/
+*.deb

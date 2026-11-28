@@ -11,6 +11,23 @@ Native GTK4 / Libadwaita control center (`v1.0.0`) for the **ASUS ROG Azoth** me
 
 ## Quick Install (Step by Step)
 
+### Option A: `.deb` Package (Ubuntu / Debian / Pop!_OS / Linux Mint — Easiest)
+
+Download the latest `.deb` from the [GitHub Releases](https://github.com/slimdizzy/rog-azoth-control/releases) page (for example `rog-azoth-control_1.0.0_all.deb`), or build it locally with `./scripts/build-deb.sh`, then install it with one command:
+
+```bash
+sudo apt install ./rog-azoth-control_1.0.0_all.deb
+```
+
+That automatically installs all Python/GTK4 dependencies, desktop menu entry, icons, `azoth-clock.service`, and the USB keyboard `udev` rule.
+- If the keyboard still shows disconnected right after installing, unplug and replug the USB cable or wireless dongle.
+- Launch **ROG Azoth Control** from your application menu (or run `azoth-control`).
+- Uninstall anytime with: `sudo apt remove rog-azoth-control`
+
+---
+
+### Option B: Install from Source (Fedora / Arch / Any Distro)
+
 Open your terminal and copy-paste each step in order.
 
 ### Step 1: Install required system packages
