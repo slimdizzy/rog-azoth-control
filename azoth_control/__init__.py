@@ -2,4 +2,4 @@
 
 APP_ID = "io.github.azoth_control"
 APP_NAME = "ROG Azoth Control"
-APP_VERSION = "0.1.0"
+APP_VERSION = "1.0.0"

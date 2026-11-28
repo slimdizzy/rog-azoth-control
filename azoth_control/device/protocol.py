@@ -461,8 +461,79 @@ def knob_custom(slot: int, code: int, param: int = 0x00) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# Future Control Center hooks (see ROADMAP.md)
+# Power, Debounce & Onboard Profiles (Phase 5)
 # ---------------------------------------------------------------------------
+
+SLEEP_NEVER = 0xFF
+SLEEP_OPTIONS: tuple[tuple[int, str], ...] = (
+    (0, "1 min"),
+    (1, "2 min"),
+    (2, "3 min"),
+    (3, "5 min"),
+    (4, "10 min"),
+    (SLEEP_NEVER, "Never"),
+)
+DEFAULT_SLEEP_TIMEOUT = 1  # 2 min
+
+BATTERY_ALERT_OPTIONS: tuple[tuple[int, str], ...] = (
+    (10, "10%"),
+    (20, "20%"),
+    (30, "30%"),
+    (40, "40%"),
+    (50, "50%"),
+)
+DEFAULT_BATTERY_ALERT = 20
+
+POWER_SAVING_OPTIONS: tuple[tuple[int, str], ...] = (
+    (0, "Off"),
+    (1, "Lights Off"),
+    (2, "Dim Lights"),
+)
+DEFAULT_POWER_SAVING = 0
+
+DEBOUNCE_OPTIONS: tuple[tuple[int, str], ...] = (
+    (15, "15 ms"),
+    (20, "20 ms"),
+    (25, "25 ms"),
+    (30, "30 ms"),
+    (35, "35 ms"),
+    (40, "40 ms"),
+    (45, "45 ms"),
+    (50, "50 ms"),
+)
+DEFAULT_DEBOUNCE_MS = 20
+
+DEFAULT_PROFILE = 6
+PROFILE_OPTIONS: tuple[tuple[int, str], ...] = (
+    (1, "Profile 1"),
+    (2, "Profile 2"),
+    (3, "Profile 3"),
+    (4, "Profile 4"),
+    (5, "Profile 5"),
+    (DEFAULT_PROFILE, "Default"),
+)
+
+
+def sleep_timeout(index: int) -> bytes:
+    """Set wireless sleep timeout index (0..4 for 1/2/3/5/10 min, 0xFF for Never)."""
+    value = SLEEP_NEVER if index == SLEEP_NEVER else _clamp(index, 0, 4)
+    return report((0x51, 0x38, 0x00, 0x00, value))
+
+
+def battery_alert(percent: int) -> bytes:
+    """Set low battery alert threshold percentage (clamped 10..50)."""
+    return report((0x51, 0x3A, 0x00, 0x00, _clamp(percent, 10, 50)))
+
+
+def power_saving(mode: int) -> bytes:
+    """Set battery power-saving behavior (0=Off, 1=Lights Off, 2=Dim Lights)."""
+    return report((0x51, 0x39, 0x00, 0x00, _clamp(mode, 0, 2)))
+
+
+def debounce(ms: int) -> bytes:
+    """Set switch debounce interval in milliseconds (clamped 15..50)."""
+    return report((0x6C, 0x00, 0x00, 0x00, _clamp(ms, 15, 50)))
+
 
 def switch_profile(profile: int) -> bytes:
     """Switch active onboard profile (1-5, or 6 for default)."""

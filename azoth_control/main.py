@@ -18,6 +18,7 @@ from azoth_control.features.keymap_service import KeymapController
 from azoth_control.features.knob_service import KnobController
 from azoth_control.features.lighting_service import LightingController, resolve_effect
 from azoth_control.features.oled_service import OledController
+from azoth_control.features.power_service import PowerController
 
 # GApplication exports its actions at the app ID turned into a path.
 APP_OBJECT_PATH = "/" + APP_ID.replace(".", "/").replace("-", "_")
@@ -50,6 +51,7 @@ def _build_application_class():
             self._lighting: LightingController | None = None
             self._keymap: KeymapController | None = None
             self._knob: KnobController | None = None
+            self._power: PowerController | None = None
             self._jobs: ThreadPoolExecutor | None = None
             self._window: AzothWindow | None = None
             self._tray: TrayIndicator | None = None
@@ -67,6 +69,7 @@ def _build_application_class():
             self._lighting = LightingController(self._state, self._controller)
             self._keymap = KeymapController(self._state, self._controller)
             self._knob = KnobController(self._state, self._controller)
+            self._power = PowerController(self._state, self._controller)
             # One worker keeps tray/CLI commands in the order they were issued.
             self._jobs = ThreadPoolExecutor(max_workers=1, thread_name_prefix="azoth-job")
             self._controller.add_listener(self._schedule_ui_sync)
@@ -99,7 +102,8 @@ def _build_application_class():
             """D-Bus actions so `azoth-control --preset 3` etc. drive this instance."""
             ctrl = self._controller
             lighting = self._lighting
-            assert ctrl is not None and lighting is not None
+            power = self._power
+            assert ctrl is not None and lighting is not None and power is not None
             handlers = {
                 "preset": ("i", lambda v: self._run_job(ctrl.select_preset, max(1, min(protocol.OLED_PRESET_COUNT, v)) - 1)),
                 "brightness": ("i", lambda v: self._run_job(ctrl.set_brightness, v)),
@@ -109,6 +113,7 @@ def _build_application_class():
                 "rgb-effect": ("i", lambda v: self._run_job(lighting.set_effect, v)),
                 "rgb-brightness": ("i", lambda v: self._run_job(lighting.set_brightness, v)),
                 "rgb-color": ("s", lambda v: self._run_job(lighting.set_color1, v)),
+                "profile": ("i", lambda v: self._run_job(power.set_profile, v)),
             }
             for name, (vtype, handler) in handlers.items():
                 action = Gio.SimpleAction.new(name, GLib.VariantType.new(vtype))
@@ -126,6 +131,7 @@ def _build_application_class():
                 and self._lighting is not None
                 and self._keymap is not None
                 and self._knob is not None
+                and self._power is not None
                 and self._state is not None
             )
             first_creation = self._window is None
@@ -136,6 +142,7 @@ def _build_application_class():
                     lighting_controller=self._lighting,
                     keymap_controller=self._keymap,
                     knob_controller=self._knob,
+                    power_controller=self._power,
                     on_quit_requested=self.quit_app,
                     on_visibility_changed=self._notify_tray,
                 )
@@ -282,6 +289,8 @@ def _forward_to_running_instance(args: argparse.Namespace) -> bool:
         calls.append(("rgb-color", GLib.Variant("s", norm)))
     if args.rgb_power == "off":
         calls.append(("rgb-power", GLib.Variant("b", False)))
+    if args.profile is not None:
+        calls.append(("profile", GLib.Variant("i", args.profile)))
 
     for name, param in calls:
         try:
@@ -341,6 +350,7 @@ def _run_cli(args: argparse.Namespace) -> int:
         return 0
 
     lighting = LightingController(state, ctrl)
+    power = PowerController(state, ctrl)
     ok = True
     if args.power is not None:
         ok = ctrl.set_power(args.power == "on") and ok
@@ -371,6 +381,8 @@ def _run_cli(args: argparse.Namespace) -> int:
         ok = lighting.set_color1(norm) and ok
     if args.rgb_power == "off":
         ok = lighting.set_power(False) and ok
+    if args.profile is not None:
+        ok = power.set_profile(args.profile) and ok
 
     if not ok and ctrl.snapshot.last_error:
         print(ctrl.snapshot.last_error, file=sys.stderr)
@@ -416,6 +428,13 @@ def main(argv: list[str] | None = None) -> int:
         "--rgb-brightness", type=int, metavar="0-100", help="Set RGB brightness percentage (0-100)"
     )
     parser.add_argument("--rgb-color", metavar="#RRGGBB", help="Set primary RGB color (e.g. #ff2e63)")
+    parser.add_argument(
+        "--profile",
+        type=int,
+        choices=range(1, 7),
+        metavar="1-6",
+        help="Switch active onboard profile (1-5, or 6 for default)",
+    )
 
     args, gtk_args = parser.parse_known_args(argv)
     if args.clock_daemon:
@@ -434,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
             args.rgb_effect,
             args.rgb_brightness,
             args.rgb_color,
+            args.profile,
         )
     ):
         return _run_cli(args)

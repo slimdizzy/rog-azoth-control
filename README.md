@@ -23,6 +23,11 @@ Native GTK4 / Libadwaita control center for the **ASUS ROG Azoth** mechanical ke
 - **Carousel Functions:** Enable or disable System Volume, Media Track, Keyboard Brightness, OLED Brightness, Lighting Effect, and Custom Function (`0x71 0x00`).
 - **Custom Bindings:** Bind Turn Up, Press, and Turn Down to any key, media action, mouse click, or Copilot (`0x71 0x01`), with one-click reset to defaults.
 
+### Power, Debounce & Onboard Profiles (Phase 5)
+- **Onboard Profiles:** Switch between Profiles 1–5 and Default (`0x51 0x00`), matching `Fn + 1–6`.
+- **Wireless Power Management:** Configure sleep timeout (`0x51 0x38`: 1–10 min or Never), low battery alert threshold (`0x51 0x3A`), power saving mode (`0x51 0x39`), and live battery polling.
+- **Switch Debounce Tuning:** Tune key debounce timing from `15 ms` to `50 ms` (`0x6C`), saved directly to keyboard onboard memory.
+
 ### Desktop Integration & CLI
 - **GNOME System Tray:** Closes cleanly into Ubuntu's top bar with quick toggles for OLED animations, clock, audio visualizer, OLED power, and RGB lighting power.
 - **CLI Support:** Automate changes from scripts or shortcuts (forwards to the running tray app when active):
@@ -34,6 +39,7 @@ Native GTK4 / Libadwaita control center for the **ASUS ROG Azoth** mechanical ke
   azoth-control --image ~/Pictures/logo.gif
   azoth-control --rgb-power on --rgb-effect rainbow --rgb-brightness 80
   azoth-control --rgb-effect static --rgb-color "#ff2e63"
+  azoth-control --profile 2
   azoth-control --minimized
   ```
 

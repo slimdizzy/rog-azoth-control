@@ -48,9 +48,9 @@ azoth_control/
 - [x] Toggle which functions appear in the 3-way knob carousel (Volume, Media, RGB Brightness, OLED Brightness, Lighting Effect, Custom)
 - [x] Bind custom Scroll Up (`0xA4`), Click (`0xA5`), and Scroll Down (`0xA6`) actions
 
-## Phase 5 — Power, Debounce & Onboard Profiles (`features/power_service.py` + `ui/power_page.py`)
-- Sleep timeout (`0x51 0x38`: 1/2/3/5/10 min or never)
-- Low battery alert threshold (`0x51 0x3A`) & power-saving behavior (`0x51 0x39`)
-- Switch debounce tuning (`0x6C`, 15–50 ms)
-- Profile switcher (`0x51 0x00`, profiles 1–5 + default 6) synced with `Fn + 1–6`
-- Optional systemd user unit / GNOME Autostart toggle (`~/.config/autostart/io.github.azoth_control.desktop`) -> *(clock sync `azoth-clock.service` + login autostart toggle already implemented in Phase 1)*
+## Phase 5 — Power, Debounce & Onboard Profiles (`features/power_service.py` + `ui/power_page.py`) ✓
+- [x] Sleep timeout (`0x51 0x38`: 1/2/3/5/10 min or never)
+- [x] Low battery alert threshold (`0x51 0x3A`) & power-saving behavior (`0x51 0x39`)
+- [x] Switch debounce tuning (`0x6C`, 15–50 ms)
+- [x] Profile switcher (`0x51 0x00`, profiles 1–5 + default 6) synced with `Fn + 1–6` and `--profile` CLI / D-Bus action
+- [x] Optional systemd user unit / GNOME Autostart toggle (`~/.config/autostart/io.github.azoth_control.desktop`) -> *(clock sync `azoth-clock.service` + login autostart toggle already implemented in Phase 1)*

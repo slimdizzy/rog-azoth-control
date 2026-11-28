@@ -10,11 +10,21 @@ from pathlib import Path
 
 from azoth_control.device import keymap
 from azoth_control.device.protocol import (
+    BATTERY_ALERT_OPTIONS,
     CLOCK_STYLE_IDS,
     CLOCK_STYLE_MODERN,
+    DEBOUNCE_OPTIONS,
+    DEFAULT_BATTERY_ALERT,
+    DEFAULT_DEBOUNCE_MS,
+    DEFAULT_POWER_SAVING,
+    DEFAULT_PROFILE,
+    DEFAULT_SLEEP_TIMEOUT,
     KNOB_FUNCTIONS,
     KNOB_SLOTS,
     OLED_PRESET_COUNT,
+    POWER_SAVING_OPTIONS,
+    PROFILE_OPTIONS,
+    SLEEP_OPTIONS,
     format_hex_color,
     parse_hex_color,
 )
@@ -66,6 +76,12 @@ class AppState:
     knob_functions: dict[str, bool] = field(default_factory=_default_knob_functions)
     # Maps stringified knob slot ID -> [action_code, action_param]
     knob_slots: dict[str, list[int]] = field(default_factory=dict)
+    # Power, Debounce & Onboard Profiles (Phase 5)
+    active_profile: int = DEFAULT_PROFILE
+    sleep_timeout: int = DEFAULT_SLEEP_TIMEOUT
+    battery_alert: int = DEFAULT_BATTERY_ALERT
+    power_saving: int = DEFAULT_POWER_SAVING
+    debounce_ms: int = DEFAULT_DEBOUNCE_MS
 
     def save(self) -> None:
         # Saves come from several worker threads (and possibly the CLI process);
@@ -110,6 +126,11 @@ class AppState:
         state.key_remaps = cls._sanitize_key_remaps(state.key_remaps)
         state.knob_functions = cls._sanitize_knob_functions(state.knob_functions)
         state.knob_slots = cls._sanitize_knob_slots(state.knob_slots)
+        state.active_profile = _valid_choice(state.active_profile, PROFILE_OPTIONS, DEFAULT_PROFILE)
+        state.sleep_timeout = _valid_choice(state.sleep_timeout, SLEEP_OPTIONS, DEFAULT_SLEEP_TIMEOUT)
+        state.battery_alert = _valid_choice(state.battery_alert, BATTERY_ALERT_OPTIONS, DEFAULT_BATTERY_ALERT)
+        state.power_saving = _valid_choice(state.power_saving, POWER_SAVING_OPTIONS, DEFAULT_POWER_SAVING)
+        state.debounce_ms = _valid_choice(state.debounce_ms, DEBOUNCE_OPTIONS, DEFAULT_DEBOUNCE_MS)
         return state
 
     @staticmethod
@@ -173,3 +194,15 @@ class AppState:
                 continue
             clean[str(key_code)] = [act_code, act_param]
         return clean
+
+
+def _valid_choice(value: object, options: tuple[tuple[int, str], ...], default: int) -> int:
+    """Coerce a deserialized field against valid protocol option IDs."""
+    if isinstance(value, bool):
+        return default
+    try:
+        iv = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    valid = {opt_id for opt_id, _ in options}
+    return iv if iv in valid else default
