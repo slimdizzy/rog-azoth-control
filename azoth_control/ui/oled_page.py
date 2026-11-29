@@ -89,6 +89,7 @@ class OledPreviewWidget(Gtk.DrawingArea):
         self._cached_frame_bytes: bytes | None = None
         self._cached_clock_key: tuple | None = None
         self._cached_clock_frame: bytes | None = None
+        self._last_drawn_key: object = None
 
         self.set_content_width(protocol.OLED_WIDTH * 2 + 16)
         self.set_content_height(protocol.OLED_HEIGHT * 2 + 16)
@@ -103,8 +104,43 @@ class OledPreviewWidget(Gtk.DrawingArea):
             GLib.source_remove(self._tick_id)
             self._tick_id = 0
 
-    def _on_tick(self) -> bool:
+    def invalidate(self) -> None:
+        self._last_drawn_key = None
         if self.get_mapped():
+            self.queue_draw()
+
+    def _static_draw_key(self) -> object | None:
+        st = self._controller.state
+        if not st.oled_on:
+            return ("off",)
+        if st.oled_mode == "clock":
+            now = datetime.datetime.now()
+            return (
+                "clock",
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                self._controller.effective_use_24h(),
+                st.clock_style,
+                st.oled_brightness,
+            )
+        if st.oled_mode == "image":
+            anim = self._controller.current_animation
+            if anim is not None and len(anim.frames) > 1:
+                return None
+            return ("image", st.oled_brightness, st.oled_image_path, anim is not None)
+        return None
+
+    def _on_tick(self) -> bool:
+        if not self.get_mapped():
+            return True
+        root = self.get_root()
+        if root is None or not root.is_visible():
+            return True
+        static_key = self._static_draw_key()
+        if static_key is None or static_key != self._last_drawn_key:
             self.queue_draw()
         return True
 
@@ -171,6 +207,7 @@ class OledPreviewWidget(Gtk.DrawingArea):
         elif state.oled_mode == "image":
             self._draw_image_preview(cr, x0, y0, draw_w, draw_h, brightness)
 
+        self._last_drawn_key = self._static_draw_key()
         cr.restore()
 
     @staticmethod
@@ -607,6 +644,7 @@ class OledPage(Gtk.ScrolledWindow):
                 self._error_label.set_visible(True)
             else:
                 self._error_label.set_visible(False)
+            self._preview.invalidate()
         finally:
             self._syncing = False
 

@@ -97,7 +97,16 @@ def parse_version(reply: bytes, is_receiver: bool = False) -> str | None:
 def parse_battery(reply: bytes) -> int | None:
     if len(reply) < 6 or reply[0] != 0x12 or reply[1] != 0x01:
         return None
-    return int(reply[5])
+    level = int(reply[5])
+    return level if 0 <= level <= 100 else None
+
+
+def parse_battery_voltage_mv(reply: bytes) -> int | None:
+    """Extract battery cell voltage in millivolts from a 0x12 0x01 reply."""
+    if len(reply) < 13 or reply[0] != 0x12 or reply[1] != 0x01:
+        return None
+    mv = int(reply[11]) | (int(reply[12]) << 8)
+    return mv if 2500 <= mv <= 4500 else None
 
 
 # ---------------------------------------------------------------------------

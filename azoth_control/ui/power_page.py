@@ -34,6 +34,7 @@ class PowerPage(Gtk.ScrolledWindow):
         self._oled = oled_controller
         self._parent_window = parent_window
         self._syncing = False
+        self._refreshing_battery = False
         self._interactive_widgets: list[Gtk.Widget] = []
 
         self._profile_buttons: dict[int, Gtk.ToggleButton] = {}
@@ -87,7 +88,7 @@ class PowerPage(Gtk.ScrolledWindow):
 
         power_group = Adw.PreferencesGroup(
             title="Wireless Power",
-            description="Configure sleep timeout, low-battery warning, and power saving",
+            description="Write-only on the keyboard — selections reflect values applied from this app",
             header_suffix=self._reset_btn,
         )
 
@@ -102,7 +103,6 @@ class PowerPage(Gtk.ScrolledWindow):
         self._battery_refresh_btn.set_tooltip_text("Refresh battery level")
         self._battery_refresh_btn.add_css_class("flat")
         self._battery_refresh_btn.connect("clicked", self._on_refresh_battery_clicked)
-        self._interactive_widgets.append(self._battery_refresh_btn)
         self._battery_row.add_suffix(self._battery_value)
         self._battery_row.add_suffix(self._battery_refresh_btn)
         power_group.add(self._battery_row)
@@ -230,11 +230,19 @@ class PowerPage(Gtk.ScrolledWindow):
             busy = snapshot.uploading
             for widget in self._interactive_widgets:
                 widget.set_sensitive(connected and not busy)
+            self._battery_refresh_btn.set_sensitive(
+                connected and not busy and not self._refreshing_battery
+            )
 
             if not connected:
                 self._battery_value.set_text("Disconnected")
             elif snapshot.battery is not None:
-                self._battery_value.set_text(f"{snapshot.battery}%")
+                if snapshot.battery_mv is not None:
+                    self._battery_value.set_text(
+                        f"{snapshot.battery}% ({snapshot.battery_mv / 1000:.2f} V)"
+                    )
+                else:
+                    self._battery_value.set_text(f"{snapshot.battery}%")
             else:
                 self._battery_value.set_text("Not reported")
 
@@ -247,9 +255,9 @@ class PowerPage(Gtk.ScrolledWindow):
             self._syncing = False
 
     @staticmethod
-    def _sync_pills(button_map: dict[int, Gtk.ToggleButton], active_id: int) -> None:
+    def _sync_pills(button_map: dict[int, Gtk.ToggleButton], active_id: int | None) -> None:
         for opt_id, btn in button_map.items():
-            target = opt_id == active_id
+            target = active_id is not None and opt_id == active_id
             if btn.get_active() != target:
                 btn.set_active(target)
 
@@ -262,7 +270,7 @@ class PowerPage(Gtk.ScrolledWindow):
     def _on_pill_toggled(
         self,
         btn: Gtk.ToggleButton,
-        current_value: int,
+        current_value: int | None,
         setter,
     ) -> None:
         if self._syncing:
@@ -302,9 +310,24 @@ class PowerPage(Gtk.ScrolledWindow):
         )
 
     def _on_refresh_battery_clicked(self, _btn: Gtk.Button) -> None:
+        if self._refreshing_battery:
+            return
+        self._refreshing_battery = True
+        self._battery_refresh_btn.set_sensitive(False)
+
+        def _done() -> bool:
+            self._refreshing_battery = False
+            if self.get_root() is not None:
+                self.sync_from_controller()
+            return GLib.SOURCE_REMOVE
+
         def _worker() -> None:
-            self._oled.refresh_device()
-            GLib.idle_add(self.sync_from_controller)
+            try:
+                self._oled.refresh_device(force_query=True)
+            except Exception:
+                pass
+            finally:
+                GLib.idle_add(_done)
 
         threading.Thread(target=_worker, daemon=True).start()
 

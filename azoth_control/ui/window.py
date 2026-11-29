@@ -137,7 +137,14 @@ class AzothWindow(Adw.ApplicationWindow):
         content_header.pack_end(hide_btn)
 
         refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Rescan Keyboard")
-        refresh_btn.connect("clicked", lambda *_: threading.Thread(target=self._controller.refresh_device, daemon=True).start())
+        refresh_btn.connect(
+            "clicked",
+            lambda *_: threading.Thread(
+                target=self._controller.refresh_device,
+                kwargs={"force_query": True},
+                daemon=True,
+            ).start(),
+        )
         content_header.pack_end(refresh_btn)
 
         content_toolbar.add_top_bar(content_header)

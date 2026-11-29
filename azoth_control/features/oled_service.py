@@ -119,6 +119,7 @@ class DeviceSnapshot:
     node: DeviceNode
     firmware: str | None = None
     battery: int | None = None
+    battery_mv: int | None = None
     last_error: str = ""
     uploading: bool = False
     upload_progress: float = 0.0
@@ -145,6 +146,7 @@ class OledController:
         self._listeners: list[Callable[[], None]] = []
         self._lock = threading.RLock()
         self._refresh_lock = threading.Lock()
+        self._poll_count = 0
         self._stop_event = threading.Event()
 
         # Live mode worker (clock or music spectrum). Each worker gets its own
@@ -195,17 +197,17 @@ class OledController:
     # Device discovery & HID helpers
     # ------------------------------------------------------------------
 
-    def refresh_device(self) -> DeviceSnapshot:
-        """Scan hidraw nodes and query firmware/battery when newly connected."""
+    def refresh_device(self, force_query: bool = False) -> DeviceSnapshot:
+        """Scan hidraw nodes and query firmware/battery when newly connected or forced."""
         # Poll ticks can overlap a slow probe; skip rather than double-start workers.
         if not self._refresh_lock.acquire(blocking=False):
             return self.snapshot
         try:
-            return self._refresh_device_locked()
+            return self._refresh_device_locked(force_query=force_query)
         finally:
             self._refresh_lock.release()
 
-    def _refresh_device_locked(self) -> DeviceSnapshot:
+    def _refresh_device_locked(self, force_query: bool = False) -> DeviceSnapshot:
         node = discover_azoth()
         with self._lock:
             prev = self.snapshot
@@ -213,15 +215,33 @@ class OledController:
 
         firmware = prev.firmware
         battery = prev.battery
+        battery_mv = prev.battery_mv
         last_error = ""
 
         if node.status != DeviceStatus.FOUND:
+            self._poll_count = 0
             firmware = None
             battery = None
+            battery_mv = None
             if node.status == DeviceStatus.NO_PERMISSION:
                 last_error = f"Permission denied on {node.path} (udev rule needed)"
-        elif prev_status != DeviceStatus.FOUND or prev.node.path != node.path or firmware is None:
-            firmware, battery = self._query_info(node)
+        else:
+            self._poll_count += 1
+            newly_connected = (
+                prev_status != DeviceStatus.FOUND
+                or prev.node.path != node.path
+                or firmware is None
+            )
+            periodic_battery = self._poll_count % 10 == 0
+            if newly_connected or force_query or periodic_battery:
+                ver, bat, bat_mv = self._query_info(node)
+                if newly_connected:
+                    firmware = ver
+                elif ver is not None:
+                    firmware = ver
+                if bat is not None or newly_connected or force_query:
+                    battery = bat
+                    battery_mv = bat_mv
 
         with self._lock:
             current = self.snapshot
@@ -229,12 +249,14 @@ class OledController:
                 node != current.node
                 or firmware != current.firmware
                 or battery != current.battery
+                or battery_mv != current.battery_mv
                 or last_error != current.last_error
             )
             self.snapshot = DeviceSnapshot(
                 node=node,
                 firmware=firmware,
                 battery=battery,
+                battery_mv=battery_mv,
                 last_error=last_error,
                 uploading=current.uploading,
                 upload_progress=current.upload_progress,
@@ -253,13 +275,14 @@ class OledController:
             elif self.state.oled_mode == "music":
                 self._start_live_worker("music")
 
-        if changed:
+        if changed or force_query:
             self._notify()
         return self.snapshot
 
-    def _query_info(self, node: DeviceNode) -> tuple[str | None, int | None]:
+    def _query_info(self, node: DeviceNode) -> tuple[str | None, int | None, int | None]:
         ver: str | None = None
         bat: int | None = None
+        bat_mv: int | None = None
         with device_lock():
             try:
                 with HidrawLink(node.path, node.report_id, timeout_ms=400) as link:
@@ -267,9 +290,10 @@ class OledController:
                     ver = protocol.parse_version(r_ver, is_receiver=node.is_receiver)
                     r_bat = link.transact(protocol.query_battery())
                     bat = protocol.parse_battery(r_bat)
-            except OSError:
+                    bat_mv = protocol.parse_battery_voltage_mv(r_bat)
+            except (OSError, ValueError):
                 pass
-        return ver, bat
+        return ver, bat, bat_mv
 
     def _send_packets(
         self,
