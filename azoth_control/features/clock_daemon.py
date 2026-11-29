@@ -43,6 +43,8 @@ class ClockDaemon:
         self._cached_packets: list[bytes] = []
         self._was_connected: bool = False
         self._force_refresh: bool = True
+        self._consecutive_failures: int = 0
+        self._sleeping: bool = False
         self._timer_id: int = 0
         self._subs: list[tuple[Gio.DBusConnection, int]] = []
 
@@ -68,6 +70,8 @@ class ClockDaemon:
         return self._clock_format.use_24h
 
     def _on_external_trigger(self) -> None:
+        self._sleeping = False
+        self._consecutive_failures = 0
         self._force_refresh = True
         self._tick()
 
@@ -128,10 +132,14 @@ class ClockDaemon:
     ) -> None:
         active = bool(params.unpack()[0])
         if not active:
+            self._sleeping = False
+            self._consecutive_failures = 0
             self._force_refresh = True
             self._tick()
 
     def _delayed_wake_tick(self) -> bool:
+        self._sleeping = False
+        self._consecutive_failures = 0
         self._force_refresh = True
         self._tick()
         return False
@@ -144,8 +152,13 @@ class ClockDaemon:
         ms_to_minute = (60 - now.second) * 1000 - (now.microsecond // 1000) + 150
         delay_ms = max(250, min(5000, ms_to_minute))
         if self._state.oled_on and self._state.oled_mode == "clock":
-            if self._force_refresh and self._was_connected:
-                delay_ms = min(delay_ms, 1000)
+            if self._sleeping:
+                delay_ms = 5000
+            elif self._force_refresh and self._was_connected:
+                if self._consecutive_failures <= 1:
+                    delay_ms = min(delay_ms, 1000)
+                else:
+                    delay_ms = min(15000, 2000 * self._consecutive_failures)
             elif (
                 self._state.clock_style != protocol.CLOCK_STYLE_FIRMWARE
                 and self._last_sent_mono > 0.0
@@ -173,6 +186,8 @@ class ClockDaemon:
         node = discover_azoth()
         if node.status != DeviceStatus.FOUND:
             self._was_connected = False
+            self._consecutive_failures = 0
+            self._sleeping = False
             return
 
         if not self._was_connected:
@@ -209,25 +224,48 @@ class ClockDaemon:
             try:
                 with HidrawLink(node.path, node.report_id, timeout_ms=500) as link:
                     sent_ok = True
+                    rejected = False
                     for pkt in packets:
                         reply = link.transact(pkt)
-                        if not reply or protocol.is_rejected(reply):
+                        if not reply:
                             sent_ok = False
+                            break
+                        if protocol.is_rejected(reply):
+                            sent_ok = False
+                            rejected = True
                             break
                     if sent_ok:
                         self._last_sent_key = key
                         self._last_sent_mono = time.monotonic()
                         self._force_refresh = False
+                        self._consecutive_failures = 0
+                        self._sleeping = False
                     else:
+                        self._consecutive_failures += 1
                         self._force_refresh = True
-                        print(
-                            "azoth-clock: HID clock write rejected or timed out; retrying",
-                            file=sys.stderr,
-                            flush=True,
-                        )
+                        if node.is_receiver and rejected:
+                            if not self._sleeping:
+                                print(
+                                    "azoth-clock: Keyboard asleep behind receiver; "
+                                    "backing off to 5s wake checks",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                            self._sleeping = True
+                        else:
+                            self._sleeping = False
+                            if self._consecutive_failures == 1:
+                                print(
+                                    "azoth-clock: HID clock write rejected or timed out; "
+                                    "retrying with backoff",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
             except OSError:
                 self._was_connected = False
                 self._force_refresh = True
+                self._sleeping = False
+                self._consecutive_failures += 1
 
     def _on_unix_signal(self) -> bool:
         self.stop()
